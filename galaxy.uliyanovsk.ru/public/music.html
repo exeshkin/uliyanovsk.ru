@@ -9,29 +9,10 @@
 <body>
   <div class="layout">
 
-    <aside class="sidebar">
-      <h2>Церковь Ульяновск</h2>
-      <nav>
-        <a href="/index.html">Главная</a>
-        <a href="/messages.html">Послание</a>
-        <a href="/ministers.html">Служители</a>
-        <a href="/services.html">Служения</a>
-        <a href="/psalms.html">Псалмы</a>
-        <a href="/music.html" class="active">Музыка</a>
-					<a href="/gallery.html">Галерея</a>
-        <a href="/stream.html">Трансляция</a>
-        <a href="/notify.html">Уведомление</a>
-        <a href="/password.html">Смена пароля</a>
-      </nav>
-      <div class="sidebar-logout">
-        <button onclick="logout()">Выйти</button>
-      </div>
-    </aside>
+  <div id="sidebar-root"></div>
 
     <main class="main-content">
       <h1>Музыка</h1>
-
-      <div id="alert"></div>
 
       <div class="card">
         <h2>Добавить запись</h2>
@@ -41,10 +22,9 @@
         </div>
         <div class="form-group">
           <label>ID записи (заполняется автоматически)</label>
-          <input type="text" id="musicId" readonly
-            style="background:#f8f9fa; color:#888;">
+          <input type="text" id="musicId" readonly>
         </div>
-        <p style="font-size:13px; color:#888; margin-bottom:16px;">
+        <p class="hint">
           Имя файла на сервере должно совпадать с ID:
           <strong id="fileNameHint">—</strong>
         </p>
@@ -53,6 +33,7 @@
 
       <div class="card">
         <h2>Список записей <span id="countLabel"></span></h2>
+        <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
@@ -64,6 +45,7 @@
             <tr><td colspan="2">Загрузка...</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </main>
@@ -77,13 +59,7 @@
         if (!data.loggedIn) window.location.href = '/login.html'
       })
 
-    const alertBox = document.getElementById('alert')
-
-    function showAlert(message, type) {
-      alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`
-      setTimeout(() => alertBox.innerHTML = '', 3000)
-    }
-
+    // Автозаполнение ID из даты
     // Автозаполнение ID из даты
     document.getElementById('musicDate').addEventListener('change', async () => {
       const date = document.getElementById('musicDate').value
@@ -116,14 +92,14 @@
 
       tbody.innerHTML = entries.map(id => `
         <tr>
-          <td>
-            ${id}
-            <span style="font-size:12px; color:#aaa; margin-left:8px;">
-              → ${id}.mp4
+          <td data-label="Запись">
+            ${escapeHtml(id)}
+            <span class="td-muted" style="margin-left:8px;">
+              → ${escapeHtml(id)}.mp4
             </span>
           </td>
-          <td>
-            <button class="btn btn-danger" onclick="deleteMusic('${id}')">
+          <td class="td-actions">
+            <button class="btn btn-danger btn-sm" onclick="deleteMusic('${escapeHtml(id)}')">
               Удалить
             </button>
           </td>
@@ -159,7 +135,7 @@
 
     // Удаление
     async function deleteMusic(id) {
-      if (!confirm(`Удалить запись "${id}"?`)) return
+      if (!(await confirmDialog(`Удалить запись "${id}"?`))) return
 
       const res = await fetch('/api/data/music/' + encodeURIComponent(id), {
         method: 'DELETE'

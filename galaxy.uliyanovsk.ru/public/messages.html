@@ -9,29 +9,10 @@
 <body>
   <div class="layout">
 
-    <aside class="sidebar">
-      <h2>Церковь Ульяновск</h2>
-      <nav>
-        <a href="/index.html">Главная</a>
-        <a href="/messages.html" class="active">Послание</a>
-        <a href="/ministers.html">Служители</a>
-        <a href="/services.html">Служения</a>
-        <a href="/psalms.html">Псалмы</a>
-        <a href="/music.html">Музыка</a>
-        <a href="/gallery.html">Галерея</a>
-        <a href="/stream.html">Трансляция</a>
-        <a href="/notify.html">Уведомление</a>
-        <a href="/password.html">Смена пароля</a>
-      </nav>
-      <div class="sidebar-logout">
-        <button onclick="logout()">Выйти</button>
-      </div>
-    </aside>
+  <div id="sidebar-root"></div>
 
     <main class="main-content">
       <h1>Послание</h1>
-
-      <div id="alert"></div>
 
       <div class="card" id="formCard">
         <h2 id="formTitle">Добавить проповедь</h2>
@@ -57,16 +38,17 @@
 
       <div class="card">
         <h2>Фильтр по периоду</h2>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="filterMessages('all', this)">Все</button>
-          <button class="btn" onclick="filterMessages('1947', this)">1947–1957</button>
-          <button class="btn" onclick="filterMessages('1958', this)">1958–1962</button>
-          <button class="btn" onclick="filterMessages('1963', this)">1963–1965</button>
+        <div class="filters" id="periodButtons">
+          <button class="btn" data-period="all">Все</button>
+          <button class="btn" data-period="1947">1947–1957</button>
+          <button class="btn" data-period="1958">1958–1962</button>
+          <button class="btn" data-period="1963">1963–1965</button>
         </div>
       </div>
 
       <div class="card">
         <h2>Список проповедей <span id="countLabel"></span></h2>
+        <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
@@ -80,6 +62,7 @@
             <tr><td colspan="4">Загрузка...</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </main>
@@ -91,17 +74,20 @@
       .then(r => r.json())
       .then(data => { if (!data.loggedIn) window.location.href = '/login.html' })
 
-    const alertBox = document.getElementById('alert')
     let allMessages = {}
     let currentFilter = 'all'
     let editingId = null
 
-    function showAlert(message, type) {
-      alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`
-      setTimeout(() => alertBox.innerHTML = '', 3000)
-    }
-
-    // Автозаполнение ID из даты
+    // Фильтрация (делегирование)
+    document.getElementById('periodButtons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-period]')
+      if (!btn) return
+      currentFilter = btn.dataset.period
+      document.querySelectorAll('#periodButtons .btn').forEach(b =>
+        b.classList.toggle('btn-primary', b === btn)
+      )
+      renderMessages()
+    })
     document.getElementById('msgDate').addEventListener('change', async () => {
       const date = document.getElementById('msgDate').value
       if (date) {
@@ -112,17 +98,6 @@
         document.getElementById('msgId').value = `${date}-${nextIndex}`
       }
     })
-
-    // Фильтрация
-    function filterMessages(period, btn) {
-      currentFilter = period
-      document.querySelectorAll('.card .btn').forEach(b => {
-        b.classList.remove('btn-primary')
-        b.className = 'btn'
-      })
-      btn.classList.add('btn-primary')
-      renderMessages()
-    }
 
     function renderMessages() {
       const entries = Object.entries(allMessages)
@@ -146,14 +121,14 @@
 
       tbody.innerHTML = entries.map(([id, item]) => `
         <tr>
-          <td style="font-size:12px; color:#888;">${id}</td>
-          <td>${item.name}</td>
-          <td style="font-size:12px; color:#aaa;">${item.fileName}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-primary" style="margin-right:6px; padding:6px 12px;"
-              onclick="editMessage('${id}')">Изменить</button>
-            <button class="btn btn-danger"
-              onclick="deleteMessage('${id}')">Удалить</button>
+          <td class="td-muted" data-label="ID">${escapeHtml(id)}</td>
+          <td data-label="Название">${escapeHtml(item.name)}</td>
+          <td class="td-muted" data-label="Файл">${escapeHtml(item.fileName)}</td>
+          <td class="td-actions">
+            <button class="btn btn-primary btn-sm"
+              onclick="editMessage('${escapeHtml(id)}')">Изменить</button>
+            <button class="btn btn-danger btn-sm"
+              onclick="deleteMessage('${escapeHtml(id)}')">Удалить</button>
           </td>
         </tr>
       `).join('')
@@ -241,7 +216,7 @@
     })
 
     async function deleteMessage(id) {
-      if (!confirm(`Удалить проповедь "${id}"?`)) return
+      if (!(await confirmDialog(`Удалить проповедь "${id}"?`))) return
       const res = await fetch('/api/data/messages/' + encodeURIComponent(id), {
         method: 'DELETE'
       })

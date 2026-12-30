@@ -9,29 +9,10 @@
 <body>
   <div class="layout">
 
-    <aside class="sidebar">
-      <h2>Церковь Ульяновск</h2>
-      <nav>
-        <a href="/index.html">Главная</a>
-        <a href="/messages.html">Послание</a>
-        <a href="/ministers.html">Служители</a>
-        <a href="/services.html">Служения</a>
-        <a href="/psalms.html">Псалмы</a>
-        <a href="/music.html">Музыка</a>
-        <a href="/gallery.html" class="active">Галерея</a>
-        <a href="/stream.html">Трансляция</a>
-        <a href="/notify.html">Уведомление</a>
-        <a href="/password.html">Смена пароля</a>
-      </nav>
-      <div class="sidebar-logout">
-        <button onclick="logout()">Выйти</button>
-      </div>
-    </aside>
+  <div id="sidebar-root"></div>
 
     <main class="main-content">
       <h1>Галерея</h1>
-
-      <div id="alert"></div>
 
       <!-- Форма добавления/редактирования -->
       <div class="card" id="formCard">
@@ -52,7 +33,7 @@
           <input type="text" id="gId" placeholder="заполняется автоматически">
         </div>
         <div class="form-group">
-          <label>Название <span style="color:red">*</span></label>
+          <label>Название <span class="req">*</span></label>
           <input type="text" id="gName" placeholder="Поездка в Рожок">
         </div>
         <div class="form-group">
@@ -60,11 +41,11 @@
           <input type="text" id="gNameOptional" placeholder="Необязательно">
         </div>
         <div class="form-group">
-          <label>Период <span style="color:red">*</span></label>
+          <label>Период <span class="req">*</span></label>
           <input type="text" id="gWhenWasThat" placeholder="Сентябрь-Октябрь 2025">
         </div>
         <div class="form-group">
-          <label>Превью (urlScreen) <span style="color:red">*</span></label>
+          <label>Превью (urlScreen) <span class="req">*</span></label>
           <input type="text" id="gUrlScreen" placeholder="2025-10-Rozhok.webp">
         </div>
 
@@ -80,9 +61,9 @@
           </div>
         </div>
 
-        <div style="display:flex; gap:10px;">
+        <div class="btn-row">
           <button class="btn btn-primary" id="saveBtn">Добавить</button>
-          <button class="btn" id="cancelBtn" style="display:none; background:#e0e0e0; color:#333;">
+          <button class="btn" id="cancelBtn" style="display:none;">
             Отмена
           </button>
         </div>
@@ -93,14 +74,13 @@
         <h2>Список записей <span id="countLabel"></span></h2>
 
         <!-- Фильтр -->
-        <div style="display:flex; gap:10px; margin-bottom:16px;">
-          <button class="btn btn-primary" onclick="filterGallery('all')">Все</button>
-          <button class="btn" onclick="filterGallery('Видеообзор')"
-            style="background:#e0e0e0; color:#333;">Видеообзоры</button>
-          <button class="btn" onclick="filterGallery('Фотоальбом')"
-            style="background:#e0e0e0; color:#333;">Фотоальбомы</button>
+        <div class="filters mb-16" id="galleryFilters">
+          <button class="btn btn-primary" data-filter="all">Все</button>
+          <button class="btn" data-filter="Видеообзор">Видеообзоры</button>
+          <button class="btn" data-filter="Фотоальбом">Фотоальбомы</button>
         </div>
 
+        <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
@@ -115,6 +95,7 @@
             <tr><td colspan="5">Загрузка...</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </main>
@@ -128,15 +109,20 @@
         if (!data.loggedIn) window.location.href = '/login.html'
       })
 
-    const alertBox = document.getElementById('alert')
     let allGallery = {}
     let currentFilter = 'all'
     let editingId = null
 
-    function showAlert(message, type) {
-      alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`
-      setTimeout(() => alertBox.innerHTML = '', 3000)
-    }
+    // Фильтр (делегирование)
+    document.getElementById('galleryFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-filter]')
+      if (!btn) return
+      currentFilter = btn.dataset.filter
+      document.querySelectorAll('#galleryFilters .btn').forEach(b =>
+        b.classList.toggle('btn-primary', b === btn)
+      )
+      renderList()
+    })
 
     // Показать/скрыть поля фотоальбома
     function toggleCategoryFields() {
@@ -157,12 +143,6 @@
         document.getElementById('gId').value = id
       }
     })
-
-    // Фильтрация
-    function filterGallery(filter) {
-      currentFilter = filter
-      renderList()
-    }
 
     // Загрузка
     async function loadGallery() {
@@ -186,27 +166,22 @@
 
       tbody.innerHTML = entries.map(([id, item]) => `
         <tr>
-          <td>${item.category === 'Фотоальбом'
-            ? id
-            : id}
-          </td>
-          <td>
-            <span style="font-size:12px; padding:2px 8px; border-radius:4px;
-              background:${item.category === 'Фотоальбом' ? '#d4edda' : '#cce5ff'};
-              color:${item.category === 'Фотоальбом' ? '#155724' : '#004085'};">
-              ${item.category}
+          <td data-label="ID">${escapeHtml(id)}</td>
+          <td data-label="Категория">
+            <span class="badge ${item.category === 'Фотоальбом' ? 'badge-green' : 'badge-blue'}">
+              ${escapeHtml(item.category)}
             </span>
           </td>
-          <td>
-            ${item.name}
-            ${item.nameOptional ? `<br><span style="font-size:12px; color:#888;">${item.nameOptional}</span>` : ''}
+          <td data-label="Название">
+            ${escapeHtml(item.name)}
+            ${item.nameOptional ? `<br><span class="td-muted">${escapeHtml(item.nameOptional)}</span>` : ''}
           </td>
-          <td>${item.whenWasThat}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-primary" style="margin-right:6px; padding:6px 12px;"
-              onclick="editGallery('${id}')">Изменить</button>
-            <button class="btn btn-danger" style="padding:6px 12px;"
-              onclick="deleteGallery('${id}')">Удалить</button>
+          <td data-label="Период">${escapeHtml(item.whenWasThat)}</td>
+          <td class="td-actions">
+            <button class="btn btn-primary btn-sm"
+              onclick="editGallery('${escapeHtml(id)}')">Изменить</button>
+            <button class="btn btn-danger btn-sm"
+              onclick="deleteGallery('${escapeHtml(id)}')">Удалить</button>
           </td>
         </tr>
       `).join('')
@@ -325,7 +300,7 @@
 
     // Удаление
     async function deleteGallery(id) {
-      if (!confirm(`Удалить запись "${id}"?`)) return
+      if (!(await confirmDialog(`Удалить запись "${id}"?`))) return
 
       const res = await fetch('/api/data/gallery/' + encodeURIComponent(id), {
         method: 'DELETE'

@@ -9,29 +9,10 @@
 <body>
   <div class="layout">
 
-    <aside class="sidebar">
-      <h2>Церковь Ульяновск</h2>
-      <nav>
-        <a href="/index.html">Главная</a>
-        <a href="/messages.html">Послание</a>
-        <a href="/ministers.html">Служители</a>
-        <a href="/services.html">Служения</a>
-        <a href="/psalms.html" class="active">Псалмы</a>
-        <a href="/music.html">Музыка</a>
-        <a href="/gallery.html">Галерея</a>
-        <a href="/stream.html">Трансляция</a>
-        <a href="/notify.html">Уведомление</a>
-        <a href="/password.html">Смена пароля</a>
-      </nav>
-      <div class="sidebar-logout">
-        <button onclick="logout()">Выйти</button>
-      </div>
-    </aside>
+  <div id="sidebar-root"></div>
 
     <main class="main-content">
       <h1>Псалмы</h1>
-
-      <div id="alert"></div>
 
       <div class="card" id="formCard">
         <h2 id="formTitle">Добавить псалом</h2>
@@ -72,16 +53,17 @@
       <div class="card">
         <h2>Список псалмов <span id="countLabel"></span></h2>
 
-        <div id="deleteYearBox" style="margin-bottom:16px; display:none;">
+        <div id="deleteYearBox" class="mb-16" style="display:none;">
           <button class="btn btn-danger" id="deleteYearBtn">
             Удалить все псалмы за выбранный год
           </button>
         </div>
 
+        <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>№</th>
+              <th>No</th>
               <th>Название</th>
               <th>Файл</th>
               <th>Видео</th>
@@ -92,6 +74,7 @@
             <tr><td colspan="5">Загрузка...</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </main>
@@ -103,16 +86,16 @@
       .then(r => r.json())
       .then(data => { if (!data.loggedIn) window.location.href = '/login.html' })
 
-    const alertBox = document.getElementById('alert')
     document.getElementById('psalmYear').value = new Date().getFullYear()
     let currentYear = null
     let allData = {}
     let editingNum = null
 
-    function showAlert(message, type) {
-      alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`
-      setTimeout(() => alertBox.innerHTML = '', 3000)
-    }
+    // Выбор года (делегирование)
+    document.getElementById('yearButtons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-year]')
+      if (btn) selectYear(btn.dataset.year)
+    })
 
     // Автозаполнение номера при смене года
     document.getElementById('psalmYear').addEventListener('change', () => {
@@ -145,7 +128,7 @@
       const box = document.getElementById('yearButtons')
 
       if (years.length === 0) {
-        box.innerHTML = '<span style="color:#888">Нет данных</span>'
+        box.innerHTML = '<span class="muted">Нет данных</span>'
         return
       }
 
@@ -155,8 +138,7 @@
 
       box.innerHTML = years.map(y => `
         <button class="btn ${y === currentYear ? 'btn-primary' : ''}"
-          style="${y !== currentYear ? 'background:#e0e0e0; color:#333;' : ''}"
-          onclick="selectYear('${y}')">${y}</button>
+          data-year="${escapeHtml(y)}">${escapeHtml(y)}</button>
       `).join('')
     }
 
@@ -190,15 +172,15 @@
 
       tbody.innerHTML = entries.map(([num, item]) => `
         <tr>
-          <td>${num}</td>
-          <td>${item.name}</td>
-          <td style="font-size:12px; color:#888;">${item.fileName}</td>
-          <td>${item.hasVideo ? '✅' : '—'}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-primary" style="margin-right:6px; padding:6px 12px;"
-              onclick="editPsalm('${num}')">Изменить</button>
-            <button class="btn btn-danger"
-              onclick="deletePsalm('${num}')">Удалить</button>
+          <td data-label="No">${escapeHtml(num)}</td>
+          <td data-label="Название">${escapeHtml(item.name)}</td>
+          <td class="td-muted" data-label="Файл">${escapeHtml(item.fileName)}</td>
+          <td data-label="Видео">${item.hasVideo ? '✅' : '—'}</td>
+          <td class="td-actions">
+            <button class="btn btn-primary btn-sm"
+              onclick="editPsalm('${escapeHtml(num)}')">Изменить</button>
+            <button class="btn btn-danger btn-sm"
+              onclick="deletePsalm('${escapeHtml(num)}')">Удалить</button>
           </td>
         </tr>
       `).join('')
@@ -275,7 +257,7 @@
     })
 
     async function deletePsalm(num) {
-      if (!confirm(`Удалить псалом №${num}?`)) return
+      if (!(await confirmDialog(`Удалить псалом №${num}?`))) return
       const res = await fetch(`/api/data/psalms/${currentYear}/${num}`, { method: 'DELETE' })
       const data = await res.json()
       if (data.success) {
@@ -287,7 +269,7 @@
     }
 
     document.getElementById('deleteYearBtn').addEventListener('click', async () => {
-      if (!confirm(`Удалить ВСЕ псалмы за ${currentYear} год?`)) return
+      if (!(await confirmDialog(`Удалить ВСЕ псалмы за ${currentYear} год?`))) return
       const res = await fetch(`/api/data/psalms/${currentYear}`, { method: 'DELETE' })
       const data = await res.json()
       if (data.success) {

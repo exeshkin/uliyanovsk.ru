@@ -9,29 +9,10 @@
 <body>
   <div class="layout">
 
-    <aside class="sidebar">
-      <h2>Церковь Ульяновск</h2>
-      <nav>
-        <a href="/index.html">Главная</a>
-        <a href="/messages.html">Послание</a>
-        <a href="/ministers.html" class="active">Служители</a>
-        <a href="/services.html">Служения</a>
-        <a href="/psalms.html">Псалмы</a>
-        <a href="/music.html">Музыка</a>
-        <a href="/gallery.html">Галерея</a>
-        <a href="/stream.html">Трансляция</a>
-        <a href="/notify.html">Уведомление</a>
-        <a href="/password.html">Смена пароля</a>
-      </nav>
-      <div class="sidebar-logout">
-        <button onclick="logout()">Выйти</button>
-      </div>
-    </aside>
+  <div id="sidebar-root"></div>
 
     <main class="main-content">
       <h1>Служители</h1>
-
-      <div id="alert"></div>
 
       <div class="card" id="formCard">
         <h2 id="formTitle">Добавить служителя</h2>
@@ -57,6 +38,7 @@
 
       <div class="card">
         <h2>Список служителей</h2>
+        <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
@@ -71,6 +53,7 @@
             <tr><td colspan="5">Загрузка...</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </main>
@@ -82,14 +65,8 @@
       .then(r => r.json())
       .then(data => { if (!data.loggedIn) window.location.href = '/login.html' })
 
-    const alertBox = document.getElementById('alert')
     let editingName = null
     let allMinisters = {}
-
-    function showAlert(message, type) {
-      alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`
-      setTimeout(() => alertBox.innerHTML = '', 3000)
-    }
 
     async function loadMinisters() {
       const res = await fetch('/api/data/ministers')
@@ -104,19 +81,27 @@
 
       tbody.innerHTML = entries.map(([name, item]) => `
         <tr>
-          <td>${name}</td>
-          <td>${item.link}</td>
-          <td>${item.pathMp3}</td>
-          <td>${item.pathMp4}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-primary" style="margin-right:6px; padding:6px 12px;"
-              onclick="editMinister('${name}')">Изменить</button>
-            <button class="btn btn-danger"
-              onclick="deleteMinister('${name}')">Удалить</button>
+          <td data-label="Имя">${escapeHtml(name)}</td>
+          <td class="td-muted" data-label="Страница">${escapeHtml(item.link)}</td>
+          <td class="td-muted" data-label="Путь MP3">${escapeHtml(item.pathMp3)}</td>
+          <td class="td-muted" data-label="Путь MP4">${escapeHtml(item.pathMp4)}</td>
+          <td class="td-actions">
+            <button class="btn btn-primary btn-sm" data-edit
+              data-name="${escapeHtml(name)}">Изменить</button>
+            <button class="btn btn-danger btn-sm" data-delete
+              data-name="${escapeHtml(name)}">Удалить</button>
           </td>
         </tr>
       `).join('')
     }
+
+    // Кнопки в таблице (делегирование, безопасно для имён с кавычками)
+    document.getElementById('ministersList').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('button[data-edit]')
+      if (editBtn) return editMinister(editBtn.dataset.name)
+      const deleteBtn = e.target.closest('button[data-delete]')
+      if (deleteBtn) deleteMinister(deleteBtn.dataset.name)
+    })
 
     loadMinisters()
 
@@ -193,7 +178,7 @@
     })
 
     async function deleteMinister(name) {
-      if (!confirm(`Удалить служителя "${name}"?`)) return
+      if (!(await confirmDialog(`Удалить служителя "${name}"?`))) return
       const res = await fetch('/api/data/ministers/' + encodeURIComponent(name), {
         method: 'DELETE'
       })
