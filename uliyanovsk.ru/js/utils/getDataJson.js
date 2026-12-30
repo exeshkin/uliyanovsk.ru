@@ -21,6 +21,16 @@ const getDataJson = (url, useCache = false) => {
             return response.json()
         })
         .then(data => {
+            // Скрытые записи служений не должны попадать на сайт
+            if (
+                url.split('?')[0].endsWith('/data/services.json') &&
+                data &&
+                typeof data === 'object'
+            ) {
+                for (const key of Object.keys(data)) {
+                    if (data[key] && data[key].hidden) delete data[key]
+                }
+            }
             return data
         })
         .catch(error => {
