@@ -2,10 +2,22 @@ const express = require('express')
 const router = express.Router()
 const fs = require('fs')
 const path = require('path')
+const crypto = require('crypto')
+const busboy = require('busboy')
+const { pipeline } = require('stream')
 
 const DATA_DIR = process.env.DATA_DIR
   ? require('path').resolve(process.env.DATA_DIR)
   : require('path').join(__dirname, '..', '..', 'uliyanovsk.ru', 'data')
+
+// Корень сайта: по умолчанию папка на уровень выше data (../uliyanovsk.ru от админки)
+const SITE_ROOT = process.env.SITE_ROOT
+  ? path.resolve(process.env.SITE_ROOT)
+  : path.resolve(DATA_DIR, '..')
+const FILES_ROOT = path.join(SITE_ROOT, 'files')
+const UPLOAD_TMP = path.join(FILES_ROOT, '.upload-tmp')
+const MAX_UPLOAD_FILE_SIZE = (Number(process.env.MAX_UPLOAD_SIZE_MB) || 4096) * 1024 * 1024
+const MIN_FREE_SPACE = 512 * 1024 * 1024
 
 const readJson = (filename) => {
   const filePath = path.join(DATA_DIR, filename)
@@ -13,9 +25,26 @@ const readJson = (filename) => {
   return JSON.parse(raw)
 }
 
+// Атомарная запись JSON (временный файл в той же папке + rename)
 const writeJson = (filename, data) => {
   const filePath = path.join(DATA_DIR, filename)
-  fs.writeFileSync(filePath, JSON.stringify(data, null, '\t'), 'utf8')
+  const content = JSON.stringify(data, null, '\t')
+  let st = null
+  try { st = fs.statSync(filePath) } catch (e) {}
+  const tmpPath = path.join(DATA_DIR, '.' + filename + '.' + crypto.randomBytes(6).toString('hex') + '.tmp')
+  try {
+    fs.writeFileSync(tmpPath, content, 'utf8')
+    if (st && process.platform !== 'win32') {
+      try {
+        fs.chmodSync(tmpPath, st.mode & 0o777)
+        fs.chownSync(tmpPath, st.uid, st.gid)
+      } catch (e) {}
+    }
+    fs.renameSync(tmpPath, filePath)
+  } catch (e) {
+    try { fs.unlinkSync(tmpPath) } catch (e2) {}
+    throw e
+  }
 }
 
 // --- STREAM ---
@@ -48,20 +77,56 @@ router.post('/notify', (req, res) => {
 })
 
 // --- SERVICES ---
+const isValidDateStr = (date) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const [y, m, d] = date.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
+// ID записи: дата + порядковый номер среди записей за эту дату
+const generateServiceId = (data, date) => {
+  const existing = Object.keys(data).filter(k => k.startsWith(date + '-'))
+  let nextIndex = existing.length + 1
+  let id = `${date}-${nextIndex}`
+  while (Object.prototype.hasOwnProperty.call(data, id)) {
+    nextIndex++
+    id = `${date}-${nextIndex}`
+  }
+  return id
+}
+
+// Ручное добавление (файлы уже загружены на сервер отдельно)
 router.get('/services', (req, res) => {
   try { res.json(readJson('services.json')) } catch (e) { res.status(500).json({ error: 'Ошибка чтения файла' }) }
 })
 router.post('/services', (req, res) => {
   try {
     const data = readJson('services.json')
-    const { date, minister, name, fileName } = req.body
+    const date = String((req.body && req.body.date) || '').trim()
+    const minister = String((req.body && req.body.minister) || '').trim()
+    const name = String((req.body && req.body.name) || '').trim()
+    const fileName = String((req.body && req.body.fileName) || '').trim()
+
     if (!date || !minister || !name || !fileName) {
       return res.status(400).json({ error: 'Заполните все поля' })
     }
-    const existing = Object.keys(data).filter(k => k.startsWith(date + '-'))
-    const nextIndex = existing.length + 1
-    const id = `${date}-${nextIndex}`
-    if (data[id]) return res.status(400).json({ error: 'Запись с таким ID уже существует' })
+    if (!isValidDateStr(date)) {
+      return res.status(400).json({ error: 'Укажите корректную дату' })
+    }
+    if (name.length > 500) {
+      return res.status(400).json({ error: 'Слишком длинное название' })
+    }
+    if (fileName.length > 200 || fileName.includes('..') ||
+      !/^[^\/\\:*?"<>|\u0000-\u001f]+$/.test(fileName)) {
+      return res.status(400).json({ error: 'Недопустимое имя файла' })
+    }
+    const ministers = readJson('ministers.json')
+    if (!ministers[minister]) {
+      return res.status(400).json({ error: 'Служитель не найден в ministers.json' })
+    }
+
+    const id = generateServiceId(data, date)
     data[id] = { date, minister, name, fileName }
     writeJson('services.json', data)
     res.json({ success: true, id })
@@ -76,6 +141,348 @@ router.delete('/services/:id', (req, res) => {
     writeJson('services.json', data)
     res.json({ success: true })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
+})
+router.patch('/services/:id/visibility', (req, res) => {
+  try {
+    const data = readJson('services.json')
+    const id = decodeURIComponent(req.params.id)
+    if (!data[id]) return res.status(404).json({ error: 'Запись не найдена' })
+    const hidden = typeof req.body.hidden === 'boolean' ? req.body.hidden : !data[id].hidden
+    if (hidden) {
+      data[id].hidden = true
+    } else {
+      delete data[id].hidden
+    }
+    writeJson('services.json', data)
+    res.json({ success: true, hidden })
+  } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
+})
+
+// --- ЗАГРУЗКА ФАЙЛОВ СЛУЖЕНИЯ (mp3 + mp4 + webp) ---
+const safeUnlink = (p) => {
+  try { fs.unlinkSync(p) } catch (e) {}
+}
+
+const isInsideDir = (root, target) => {
+  const rel = path.relative(root, target)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+const resolveSitePath = (rel) => {
+  const cleaned = String(rel || '').replace(/^\/+/, '')
+  const p = path.resolve(SITE_ROOT, cleaned)
+  if (!isInsideDir(SITE_ROOT, p)) throw new Error('Недопустимый путь к папке')
+  return p
+}
+
+const sanitizeFileName = (name) => {
+  const s = String(name || '').trim()
+  if (!s || s.length > 200) return null
+  if (!/^[A-Za-z0-9_\-()]+$/.test(s)) return null
+  if (s.includes('..')) return null
+  return s
+}
+
+const readHeadBytes = (filePath, len) => {
+  const fd = fs.openSync(filePath, 'r')
+  try {
+    const buf = Buffer.alloc(len)
+    const n = fs.readSync(fd, buf, 0, len, 0)
+    return buf.subarray(0, n)
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
+const validateFileSignature = (head, ext) => {
+  if (ext === 'mp3') {
+    if (head.length >= 3 && head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) return true // ID3
+    if (head.length >= 2 && head[0] === 0xff && (head[1] & 0xe0) === 0xe0) return true // MPEG frame sync
+    return false
+  }
+  if (ext === 'mp4') {
+    for (let i = 4; i + 4 <= Math.min(head.length, 64); i++) {
+      if (head[i] === 0x66 && head[i + 1] === 0x74 && head[i + 2] === 0x79 && head[i + 3] === 0x70) return true // 'ftyp'
+    }
+    return false
+  }
+  if (ext === 'webp') {
+    return head.length >= 12 &&
+      head.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      head.subarray(8, 12).toString('ascii') === 'WEBP'
+  }
+  return false
+}
+
+const cleanupStaleStaging = () => {
+  try {
+    const now = Date.now()
+    for (const name of fs.readdirSync(UPLOAD_TMP)) {
+      const fp = path.join(UPLOAD_TMP, name)
+      try {
+        const st = fs.statSync(fp)
+        if (st.isFile() && now - st.mtimeMs > 24 * 3600 * 1000) safeUnlink(fp)
+      } catch (e) {}
+    }
+  } catch (e) {}
+}
+
+const applyOwnerPerms = (filePath, refStat) => {
+  if (process.platform === 'win32' || !refStat) return
+  try {
+    fs.chmodSync(filePath, refStat.mode & 0o777)
+    fs.chownSync(filePath, refStat.uid, refStat.gid)
+  } catch (e) {}
+}
+
+async function handleServiceUpload(req, res) {
+  const contentType = req.headers['content-type'] || ''
+  if (!contentType.startsWith('multipart/form-data')) {
+    return res.status(400).json({ error: 'Ожидается multipart/form-data' })
+  }
+
+  fs.mkdirSync(UPLOAD_TMP, { recursive: true })
+  cleanupStaleStaging()
+
+  let bb
+  try {
+    bb = busboy({
+      headers: req.headers,
+      limits: {
+        fileSize: MAX_UPLOAD_FILE_SIZE,
+        files: 3,
+        fields: 20,
+        fieldSize: 8192
+      }
+    })
+  } catch (e) {
+    return res.status(400).json({ error: 'Некорректный запрос загрузки' })
+  }
+
+  const fields = {}
+  const staged = {} // ext -> { tmpPath, size, tooLarge }
+  const filePromises = []
+  let filesError = null
+
+  const cleanupStaged = () => {
+    for (const ext of Object.keys(staged)) safeUnlink(staged[ext].tmpPath)
+  }
+
+  bb.on('field', (name, value, info) => {
+    if (info && info.valueTruncated) return
+    if (['date', 'minister', 'name', 'fileName'].includes(name)) {
+      fields[name] = value
+    }
+  })
+
+  bb.on('file', (name, stream, info) => {
+    const ext = name
+    if (!['mp3', 'mp4', 'webp'].includes(ext)) {
+      filesError = filesError || 'Недопустимое поле файла'
+      stream.resume()
+      return
+    }
+    if (staged[ext]) {
+      filesError = filesError || 'Файл передан дважды'
+      stream.resume()
+      return
+    }
+    const tmpPath = path.join(UPLOAD_TMP, 'up-' + crypto.randomBytes(12).toString('hex') + '.' + ext + '.part')
+    staged[ext] = { tmpPath, size: 0, tooLarge: false }
+    stream.on('data', (chunk) => { staged[ext].size += chunk.length })
+    stream.on('limit', () => { staged[ext].tooLarge = true })
+    const ws = fs.createWriteStream(tmpPath)
+    filePromises.push(new Promise((resolve, reject) => {
+      pipeline(stream, ws, (err) => {
+        if (err) return reject(err)
+        if (staged[ext].tooLarge) {
+          const e = new Error('Файл слишком большой')
+          e.code = 'TOO_LARGE'
+          return reject(e)
+        }
+        resolve()
+      })
+    }))
+  })
+
+  bb.on('filesLimit', () => { filesError = filesError || 'Слишком много файлов' })
+  bb.on('partsLimit', () => { filesError = filesError || 'Слишком много частей запроса' })
+  bb.on('fieldsLimit', () => { filesError = filesError || 'Слишком много полей' })
+
+  const busboyDone = new Promise((resolve, reject) => {
+    bb.on('close', resolve)
+    bb.on('error', reject)
+    req.on('aborted', () => reject(new Error('Загрузка прервана')))
+  })
+
+  req.pipe(bb)
+
+  try {
+    await busboyDone
+    await Promise.all(filePromises)
+  } catch (e) {
+    // Дожидаемся завершения всех потоков записи, чтобы не было незакрытых/необработанных промисов
+    await Promise.allSettled(filePromises)
+    cleanupStaged()
+    if (e && e.code === 'TOO_LARGE') {
+      return res.status(413).json({ error: `Файл слишком большой (максимум ${Math.round(MAX_UPLOAD_FILE_SIZE / (1024 * 1024))} МБ)` })
+    }
+    return res.status(400).json({ error: 'Ошибка приёма файлов: ' + (e && e.message ? e.message : 'неизвестная ошибка') })
+  }
+
+  if (filesError) {
+    cleanupStaged()
+    return res.status(400).json({ error: filesError })
+  }
+
+  // Проверка полей
+  const date = String(fields.date || '').trim()
+  const minister = String(fields.minister || '').trim()
+  const name = String(fields.name || '').trim()
+  const fileName = sanitizeFileName(fields.fileName)
+
+  if (!isValidDateStr(date)) { cleanupStaged(); return res.status(400).json({ error: 'Укажите корректную дату' }) }
+  if (!minister) { cleanupStaged(); return res.status(400).json({ error: 'Укажите служителя' }) }
+  if (!name || name.length > 500) { cleanupStaged(); return res.status(400).json({ error: 'Укажите название проповеди' }) }
+  if (!fileName) { cleanupStaged(); return res.status(400).json({ error: 'Недопустимое имя файла (только латиница, цифры, _ - ( ) )' }) }
+
+  for (const ext of ['mp3', 'mp4', 'webp']) {
+    if (!staged[ext]) {
+      cleanupStaged()
+      return res.status(400).json({ error: `Не загружен файл .${ext}` })
+    }
+  }
+
+  // Проверка форматов по сигнатуре
+  for (const ext of ['mp3', 'mp4', 'webp']) {
+    let ok = false
+    try { ok = validateFileSignature(readHeadBytes(staged[ext].tmpPath, 64), ext) } catch (e) {}
+    if (!ok) {
+      cleanupStaged()
+      return res.status(400).json({ error: `Файл .${ext} не распознан как корректный ${ext.toUpperCase()}` })
+    }
+  }
+
+  // Проверка свободного места (файлы и staging лежат на одном разделе files)
+  const totalBytes = staged.mp3.size + staged.mp4.size + staged.webp.size
+  try {
+    const st = fs.statfsSync(FILES_ROOT)
+    const avail = Number(st.bavail) * Number(st.bsize)
+    if (avail < totalBytes + MIN_FREE_SPACE) {
+      cleanupStaged()
+      return res.status(507).json({ error: 'Недостаточно места на диске сервера' })
+    }
+  } catch (e) {}
+
+  // Пути назначения
+  let targets, dirMp3, dirMp4, dirPosters
+  try {
+    const ministers = readJson('ministers.json')
+    const m = ministers[minister]
+    if (!m || !m.pathMp3 || !m.pathMp4) {
+      cleanupStaged()
+      return res.status(400).json({ error: 'Служитель не найден в ministers.json' })
+    }
+    dirMp3 = resolveSitePath(m.pathMp3)
+    dirMp4 = resolveSitePath(m.pathMp4)
+    dirPosters = path.join(dirMp4, 'posters')
+    if (!isInsideDir(SITE_ROOT, dirPosters)) throw new Error('Недопустимый путь')
+    targets = {
+      mp3: path.join(dirMp3, fileName + '.mp3'),
+      mp4: path.join(dirMp4, fileName + '.mp4'),
+      webp: path.join(dirPosters, fileName + '.webp')
+    }
+    for (const ext of ['mp3', 'mp4', 'webp']) {
+      if (!isInsideDir(FILES_ROOT, targets[ext])) throw new Error('Недопустимый путь')
+    }
+  } catch (e) {
+    cleanupStaged()
+    return res.status(500).json({ error: 'Ошибка определения путей: ' + (e.message || '') })
+  }
+
+  // Данные services.json и ID (алгоритм: дата + номер)
+  let data, id
+  try {
+    data = readJson('services.json')
+    id = generateServiceId(data, date)
+  } catch (e) {
+    cleanupStaged()
+    return res.status(500).json({ error: 'Ошибка чтения services.json' })
+  }
+
+  const newData = { ...data, [id]: { date, minister, name, fileName } }
+  const jsonPath = path.join(DATA_DIR, 'services.json')
+  const jsonTmp = path.join(DATA_DIR, '.services.' + crypto.randomBytes(8).toString('hex') + '.tmp')
+  let jsonStat = null
+  try { jsonStat = fs.statSync(jsonPath) } catch (e) {}
+
+  const backups = []
+  const created = []
+  let committed = false
+
+  try {
+    fs.writeFileSync(jsonTmp, JSON.stringify(newData, null, '\t'), 'utf8')
+
+    fs.mkdirSync(dirMp3, { recursive: true })
+    fs.mkdirSync(dirMp4, { recursive: true })
+    fs.mkdirSync(dirPosters, { recursive: true })
+
+    for (const ext of ['mp3', 'mp4', 'webp']) {
+      const dest = targets[ext]
+      const src = staged[ext].tmpPath
+      let destStat = null
+      let dirStat = null
+      try { destStat = fs.statSync(dest) } catch (e) {}
+      if (destStat) {
+        const bak = dest + '.bak-' + crypto.randomBytes(4).toString('hex')
+        fs.renameSync(dest, bak)
+        backups.push({ dest, bak })
+      } else {
+        try { dirStat = fs.statSync(path.dirname(dest)) } catch (e) {}
+      }
+      fs.renameSync(src, dest)
+      delete staged[ext]
+      created.push(dest)
+      if (destStat) {
+        // Перезапись: сохраняем права и владельца прежнего файла
+        applyOwnerPerms(dest, destStat)
+      } else if (dirStat) {
+        // Новый файл: владелец как у папки, права 644
+        applyOwnerPerms(dest, { uid: dirStat.uid, gid: dirStat.gid, mode: 0o644 })
+      }
+    }
+
+    if (jsonStat && process.platform !== 'win32') {
+      try {
+        fs.chmodSync(jsonTmp, jsonStat.mode & 0o777)
+        fs.chownSync(jsonTmp, jsonStat.uid, jsonStat.gid)
+      } catch (e) {}
+    }
+    fs.renameSync(jsonTmp, jsonPath)
+    committed = true
+  } catch (e) {
+    // Откат: удаляем новые файлы, возвращаем старые из .bak
+    for (const p of created) safeUnlink(p)
+    for (const b of backups) {
+      try { fs.renameSync(b.bak, b.dest) } catch (e2) { console.error('upload rollback:', e2) }
+    }
+    safeUnlink(jsonTmp)
+    cleanupStaged()
+    return res.status(500).json({ error: 'Ошибка сохранения: ' + (e.message || 'неизвестная ошибка') })
+  }
+
+  if (committed) {
+    for (const b of backups) safeUnlink(b.bak)
+    cleanupStaged()
+    return res.json({ success: true, id })
+  }
+}
+
+router.post('/services/upload', (req, res) => {
+  handleServiceUpload(req, res).catch((e) => {
+    console.error('services/upload:', e)
+    if (!res.headersSent) res.status(500).json({ error: 'Ошибка загрузки' })
+  })
 })
 
 // --- MINISTERS ---
@@ -275,6 +682,7 @@ router.put('/services/:id', (req, res) => {
     if (!minister || !name || !fileName) return res.status(400).json({ error: 'Заполните все поля' })
     const existing = data[id] || {}
     data[id] = { date: existing.date || id.slice(0, 10), minister, name, fileName }
+    if (existing.hidden) data[id].hidden = true
     writeJson('services.json', data)
     res.json({ success: true })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }

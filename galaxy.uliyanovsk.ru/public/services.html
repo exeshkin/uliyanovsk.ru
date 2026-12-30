@@ -9,63 +9,93 @@
 <body>
   <div class="layout">
 
-    <aside class="sidebar">
-      <h2>Церковь Ульяновск</h2>
-      <nav>
-        <a href="/index.html">Главная</a>
-        <a href="/messages.html">Послание</a>
-        <a href="/ministers.html">Служители</a>
-        <a href="/services.html" class="active">Служения</a>
-        <a href="/psalms.html">Псалмы</a>
-        <a href="/music.html">Музыка</a>
-        <a href="/gallery.html">Галерея</a>
-        <a href="/stream.html">Трансляция</a>
-        <a href="/notify.html">Уведомление</a>
-        <a href="/password.html">Смена пароля</a>
-      </nav>
-      <div class="sidebar-logout">
-        <button onclick="logout()">Выйти</button>
-      </div>
-    </aside>
+  <div id="sidebar-root"></div>
 
     <main class="main-content">
       <h1>Служения</h1>
 
-      <div id="alert"></div>
-
       <div class="card" id="formCard">
-        <h2 id="formTitle">Добавить служение</h2>
-        <div class="form-group">
-          <label>Дата</label>
-          <input type="date" id="svcDate">
+        <div class="card-head">
+          <h2>Добавить служение</h2>
+          <button class="btn btn-sm" id="modeToggleBtn" type="button">Заполнить вручную (файлы на сервере)</button>
         </div>
-        <div class="form-group">
-          <label>ID записи</label>
-          <input type="text" id="svcId" placeholder="заполняется автоматически">
+
+        <div class="upload-steps" id="uploadSteps">
+          <div class="upload-step" id="stepMp3">
+            <div class="step-title">1. Аудио (mp3)</div>
+            <div class="dropzone" id="dropMp3" tabindex="0" role="button">
+              <input type="file" id="fileMp3" accept=".mp3,audio/mpeg" hidden>
+              <span class="dropzone-text" id="dropMp3Text">Перетащите сюда mp3 или нажмите для выбора</span>
+            </div>
+          </div>
+
+          <div class="upload-step" id="stepMp4">
+            <div class="step-title">2. Видео (mp4)</div>
+            <div class="dropzone" id="dropMp4" tabindex="0" role="button">
+              <input type="file" id="fileMp4" accept=".mp4,video/mp4" hidden>
+              <span class="dropzone-text" id="dropMp4Text">Перетащите сюда mp4 или нажмите для выбора</span>
+            </div>
+          </div>
+
+          <div class="upload-step" id="stepWebp">
+            <div class="step-title">3. Постер (webp)</div>
+            <div class="dropzone" id="dropWebp" tabindex="0" role="button">
+              <input type="file" id="fileWebp" accept=".webp,image/webp" hidden>
+              <span class="dropzone-text" id="dropWebpText">Перетащите сюда webp или нажмите для выбора</span>
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label>Служитель</label>
-          <select id="svcMinister"></select>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Дата</label>
+            <input type="date" id="svcDate">
+          </div>
+          <div class="form-group">
+            <label>Служитель</label>
+            <select id="svcMinister"></select>
+          </div>
+          <div class="form-group span-2">
+            <label>Название проповеди</label>
+            <input type="text" id="svcName" placeholder="Название проповеди">
+          </div>
+          <div class="form-group span-2">
+            <label>Имя файла (без расширения)</label>
+            <input type="text" id="svcFileName" placeholder="26-1227_Tretie_gore_Kniga_Deyaniy">
+          </div>
         </div>
-        <div class="form-group">
-          <label>Название проповеди</label>
-          <input type="text" id="svcName" placeholder="Название проповеди">
+
+        <div class="id-preview"><strong>ID записи:</strong> <span id="manualIdPreview">—</span> <span class="td-muted">(формируется автоматически по дате)</span></div>
+
+        <div class="manual-info" id="manualInfo" hidden>
+          <div class="manual-info-title">Файлы должны лежать на сервере (загрузите их по FTP):</div>
+          <ul class="manual-info-paths">
+            <li>mp3: <code id="manualPathMp3">—</code></li>
+            <li>mp4: <code id="manualPathMp4">—</code></li>
+            <li>webp: <code id="manualPathWebp">—</code></li>
+          </ul>
         </div>
-        <div class="form-group">
-          <label>Имя файла (без расширения)</label>
-          <input type="text" id="svcFileName" placeholder="26-0101_Nazvanie">
+
+        <div class="btn-row form-actions">
+          <button class="btn btn-success" id="uploadSubmitBtn" style="display:none;">Отправить</button>
+          <button class="btn btn-primary" id="manualSubmitBtn" style="display:none;">Сохранить</button>
+          <button class="btn" id="resetUploadBtn" style="display:none;">Сбросить</button>
         </div>
-        <button class="btn btn-primary" id="saveBtn">Добавить</button>
-        <button class="btn" id="cancelBtn" style="display:none; margin-left:8px;">Отмена</button>
+
+        <div class="upload-progress" id="uploadProgress" hidden>
+          <div class="upload-progress-bar" id="uploadProgressBar"></div>
+        </div>
+        <div class="muted" id="uploadHint" style="margin-top:8px;"></div>
       </div>
 
       <div class="card">
         <h2>Фильтр по служителю</h2>
-        <div id="ministerButtons" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+        <div id="ministerButtons" class="filters"></div>
       </div>
 
       <div class="card">
         <h2>Список служений <span id="countLabel"></span></h2>
+        <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
@@ -73,43 +103,129 @@
               <th>Служитель</th>
               <th>Название</th>
               <th>Файл</th>
+              <th>На сайте</th>
               <th></th>
             </tr>
           </thead>
           <tbody id="servicesList">
-            <tr><td colspan="5">Загрузка...</td></tr>
+            <tr><td colspan="6">Загрузка...</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </main>
   </div>
 
   <script src="/js/common.js"></script>
+  <script src="/js/upload-utils.js"></script>
   <script>
     fetch('/api/auth/check')
       .then(r => r.json())
       .then(data => { if (!data.loggedIn) window.location.href = '/login.html' })
 
-    const alertBox = document.getElementById('alert')
     let allServices = {}
     let allMinisters = {}
     let currentFilter = 'all'
     let editingId = null
 
-    function showAlert(message, type) {
-      alertBox.innerHTML = `<div class="alert alert-${type}">${message}</div>`
-      setTimeout(() => alertBox.innerHTML = '', 3000)
+    // ---------- Дата по умолчанию (локальная дата браузера на момент открытия формы) ----------
+    function todayLocal() {
+      const d = new Date()
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}`
     }
+
+    function formatSize(bytes) {
+      if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' ГБ'
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' МБ'
+      if (bytes >= 1024) return Math.round(bytes / 1024) + ' КБ'
+      return bytes + ' Б'
+    }
+
+    // ---------- Кнопки в строках таблицы (делегирование) ----------
+    document.getElementById('servicesList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]')
+      if (!btn) return
+      const tr = btn.closest('tr')
+      const id = tr && tr.dataset.id
+      if (!id) return
+      if (btn.dataset.action === 'edit') startEdit(id)
+      else if (btn.dataset.action === 'cancel') cancelEdit()
+      else if (btn.dataset.action === 'save') saveEdit(tr, id, btn)
+      else if (btn.dataset.action === 'delete') deleteService(id)
+    })
+
+    // Переключатель показа на сайте
+    document.getElementById('servicesList').addEventListener('change', async (e) => {
+      const input = e.target.closest('input[data-action="toggle"]')
+      if (!input) return
+      const tr = input.closest('tr')
+      const id = tr && tr.dataset.id
+      if (!id) return
+      const hidden = !input.checked
+      input.disabled = true
+      try {
+        const res = await fetch('/api/data/services/' + encodeURIComponent(id) + '/visibility', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hidden })
+        })
+        const data = await res.json()
+        if (data.success) {
+          if (allServices[id]) {
+            if (data.hidden) allServices[id].hidden = true
+            else delete allServices[id].hidden
+          }
+          tr.classList.toggle('row-hidden', !!data.hidden)
+          const label = tr.querySelector('[data-role="visibility-text"]')
+          if (label) label.textContent = data.hidden ? 'скрыта' : 'видна'
+          input.checked = !data.hidden
+          input.title = data.hidden ? 'Запись скрыта на сайте' : 'Запись показывается на сайте'
+          showAlert(data.hidden ? 'Запись скрыта на сайте' : 'Запись показывается на сайте', 'success')
+        } else {
+          input.checked = !hidden
+          showAlert(data.error || 'Ошибка сохранения', 'error')
+        }
+      } catch (err) {
+        input.checked = !hidden
+        showAlert('Ошибка сохранения', 'error')
+      } finally {
+        input.disabled = false
+      }
+    })
+
+    // Enter — сохранить, Escape — отмена при редактировании в строке
+    document.getElementById('servicesList').addEventListener('keydown', (e) => {
+      if (!editingId) return
+      const tr = e.target.closest('tr')
+      if (!tr || tr.dataset.id !== editingId) return
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+        e.preventDefault()
+        saveEdit(tr, editingId, tr.querySelector('button[data-action="save"]'))
+      } else if (e.key === 'Escape') {
+        cancelEdit()
+      }
+    })
+
+    // ---------- Фильтр по служителю ----------
+    document.getElementById('ministerButtons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-filter]')
+      if (btn) setFilter(btn.dataset.filter)
+    })
 
     async function loadMinisters() {
       const res = await fetch('/api/data/ministers')
       allMinisters = await res.json()
       const select = document.getElementById('svcMinister')
-      select.innerHTML = Object.keys(allMinisters).map(name =>
-        `<option value="${name}">${name}</option>`
-      ).join('')
+      select.innerHTML = '<option value="">— выберите служителя —</option>' +
+        Object.keys(allMinisters).map(name =>
+          `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`
+        ).join('')
       renderMinisterButtons()
+      updateManualInfo()
     }
 
     function renderMinisterButtons() {
@@ -117,34 +233,20 @@
       const ministers = Object.keys(allMinisters)
       box.innerHTML = `
         <button class="btn ${currentFilter === 'all' ? 'btn-primary' : ''}"
-          style="${currentFilter !== 'all' ? 'background:#e0e0e0; color:#333;' : ''}"
-          onclick="setFilter('all')">Все</button>
+          data-filter="all">Все</button>
         ${ministers.map(name => `
           <button class="btn ${currentFilter === name ? 'btn-primary' : ''}"
-            style="${currentFilter !== name ? 'background:#e0e0e0; color:#333;' : ''}"
-            onclick="setFilter('${name}')">${name}</button>
+            data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>
         `).join('')}
       `
     }
 
     function setFilter(filter) {
       currentFilter = filter
+      editingId = null
       renderMinisterButtons()
       renderList()
     }
-
-    // Автозаполнение ID из даты
-    document.getElementById('svcDate').addEventListener('change', async () => {
-      const date = document.getElementById('svcDate').value
-      if (date) {
-        const res = await fetch('/api/data/services')
-        const data = await res.json()
-        // При редактировании исключаем текущую запись из подсчёта
-        const existing = Object.keys(data).filter(k => k.startsWith(date + '-') && k !== editingId)
-        const nextIndex = existing.length + 1
-        document.getElementById('svcId').value = `${date}-${nextIndex}`
-      }
-    })
 
     async function loadServices() {
       const res = await fetch('/api/data/services')
@@ -160,117 +262,492 @@
       document.getElementById('countLabel').textContent = `(${entries.length})`
       const tbody = document.getElementById('servicesList')
 
+      updateManualInfo()
+
       if (entries.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5">Служений нет</td></tr>'
+        tbody.innerHTML = '<tr><td colspan="6">Служений нет</td></tr>'
         return
       }
 
-      tbody.innerHTML = entries.map(([id, item]) => `
-        <tr>
-          <td style="font-size:12px; color:#888;">${id}</td>
-          <td>${item.minister}</td>
-          <td>${item.name}</td>
-          <td style="font-size:12px; color:#aaa;">${item.fileName}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-primary" style="margin-right:6px; padding:6px 12px;"
-              onclick="editService('${id}')">Изменить</button>
-            <button class="btn btn-danger"
-              onclick="deleteService('${id}')">Удалить</button>
+      tbody.innerHTML = entries.map(([id, item]) => {
+        if (id === editingId) return renderEditRow(id, item)
+        return `
+        <tr data-id="${escapeHtml(id)}"${item.hidden ? ' class="row-hidden"' : ''}>
+          <td class="td-muted" data-label="ID">${escapeHtml(id)}</td>
+          <td data-label="Служитель">${escapeHtml(item.minister)}</td>
+          <td data-label="Название">${escapeHtml(item.name)}</td>
+          <td class="td-muted" data-label="Файл">${escapeHtml(item.fileName)}</td>
+          <td data-label="На сайте">
+            ${renderVisibilityToggle(item)}
+          </td>
+          <td class="td-actions">
+            <button class="btn btn-primary btn-sm" data-action="edit">Изменить</button>
+            <button class="btn btn-danger btn-sm" data-action="delete">Удалить</button>
           </td>
         </tr>
-      `).join('')
+      `}).join('')
     }
 
-    loadMinisters()
-    loadServices()
+    function renderVisibilityToggle(item) {
+      const hidden = !!item.hidden
+      const title = hidden ? 'Запись скрыта на сайте' : 'Запись показывается на сайте'
+      return `
+        <label class="toggle" title="${title}">
+          <input type="checkbox" data-action="toggle"${hidden ? '' : ' checked'}>
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="td-muted visibility-text" data-role="visibility-text">${hidden ? 'скрыта' : 'видна'}</span>
+      `
+    }
 
-    function editService(id) {
-      const item = allServices[id]
+    function renderMinisterOptions(selected) {
+      const names = Object.keys(allMinisters)
+      if (selected && !names.includes(selected)) names.push(selected)
+      return names.map(n =>
+        `<option value="${escapeHtml(n)}"${n === selected ? ' selected' : ''}>${escapeHtml(n)}</option>`
+      ).join('')
+    }
+
+    function renderEditRow(id, item) {
+      return `
+        <tr data-id="${escapeHtml(id)}" class="row-editing">
+          <td class="td-muted" data-label="ID">${escapeHtml(id)}</td>
+          <td data-label="Служитель">
+            <select class="inline-edit" data-field="minister">
+              ${renderMinisterOptions(item.minister)}
+            </select>
+          </td>
+          <td data-label="Название">
+            <input class="inline-edit" data-field="name" type="text" value="${escapeHtml(item.name)}">
+          </td>
+          <td data-label="Файл">
+            <input class="inline-edit" data-field="fileName" type="text" value="${escapeHtml(item.fileName)}">
+          </td>
+          <td data-label="На сайте">
+            ${renderVisibilityToggle(item)}
+          </td>
+          <td class="td-actions">
+            <button class="btn btn-success btn-sm" data-action="save">Сохранить</button>
+            <button class="btn btn-sm" data-action="cancel">Отмена</button>
+          </td>
+        </tr>
+      `
+    }
+
+    function startEdit(id) {
       editingId = id
-      document.getElementById('formTitle').textContent = 'Редактировать служение'
-      document.getElementById('saveBtn').textContent = 'Сохранить'
-      document.getElementById('cancelBtn').style.display = ''
-      document.getElementById('svcId').value = id
-      document.getElementById('svcDate').value = id.slice(0, 10)
-      document.getElementById('svcMinister').value = item.minister
-      document.getElementById('svcName').value = item.name
-      document.getElementById('svcFileName').value = item.fileName
-      document.getElementById('formCard').scrollIntoView({ behavior: 'smooth' })
+      renderList()
+      const input = document.querySelector('#servicesList .inline-edit')
+      if (input) input.focus()
     }
 
-    document.getElementById('cancelBtn').addEventListener('click', () => resetForm())
-
-    function resetForm() {
+    function cancelEdit() {
       editingId = null
-      document.getElementById('formTitle').textContent = 'Добавить служение'
-      document.getElementById('saveBtn').textContent = 'Добавить'
-      document.getElementById('cancelBtn').style.display = 'none'
-      document.getElementById('svcDate').value = ''
-      document.getElementById('svcId').value = ''
-      document.getElementById('svcName').value = ''
-      document.getElementById('svcFileName').value = ''
+      renderList()
     }
 
-    document.getElementById('saveBtn').addEventListener('click', async () => {
-      const newId = document.getElementById('svcId').value.trim()
-      const minister = document.getElementById('svcMinister').value
-      const name = document.getElementById('svcName').value.trim()
-      const fileName = document.getElementById('svcFileName').value.trim()
+    async function saveEdit(tr, id, btn) {
+      const minister = tr.querySelector('[data-field="minister"]').value
+      const name = tr.querySelector('[data-field="name"]').value.trim()
+      const fileName = tr.querySelector('[data-field="fileName"]').value.trim()
 
-      if (!newId || !minister || !name || !fileName) {
+      if (!minister || !name || !fileName) {
         return showAlert('Заполните все поля', 'error')
       }
 
-      let res
-      if (editingId) {
-        if (newId !== editingId) {
-          // ID изменился — удаляем старую запись и создаём новую с нужным ID
-          await fetch('/api/data/services/' + encodeURIComponent(editingId), { method: 'DELETE' })
-          res = await fetch('/api/data/services/' + encodeURIComponent(newId), {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ minister, name, fileName })
-          })
-        } else {
-          res = await fetch('/api/data/services/' + encodeURIComponent(editingId), {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ minister, name, fileName })
-          })
-        }
-      } else {
-        const date = document.getElementById('svcDate').value
-        if (!date) return showAlert('Укажите дату', 'error')
-        res = await fetch('/api/data/services', {
-          method: 'POST',
+      if (btn) btn.disabled = true
+      try {
+        const res = await fetch('/api/data/services/' + encodeURIComponent(id), {
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ date, minister, name, fileName })
+          body: JSON.stringify({ minister, name, fileName })
         })
+        const data = await res.json()
+        if (data.success) {
+          editingId = null
+          showAlert('Служение обновлено', 'success')
+          loadServices()
+        } else {
+          showAlert(data.error || 'Ошибка сохранения', 'error')
+          if (btn) btn.disabled = false
+        }
+      } catch (e) {
+        showAlert('Ошибка сохранения', 'error')
+        if (btn) btn.disabled = false
       }
-
-      const data = await res.json()
-      if (data.success) {
-        showAlert(editingId ? 'Служение обновлено' : `Служение добавлено: ${data.id}`, 'success')
-        resetForm()
-        loadServices()
-      } else {
-        showAlert(data.error || 'Ошибка сохранения', 'error')
-      }
-    })
+    }
 
     async function deleteService(id) {
-      if (!confirm(`Удалить служение "${id}"?`)) return
+      if (!(await confirmDialog(`Удалить служение "${id}"?`))) return
       const res = await fetch('/api/data/services/' + encodeURIComponent(id), {
         method: 'DELETE'
       })
       const data = await res.json()
       if (data.success) {
+        if (editingId === id) editingId = null
         showAlert('Служение удалено', 'success')
         loadServices()
       } else {
         showAlert('Ошибка удаления', 'error')
       }
     }
+
+    // ---------- Форма добавления с drag-and-drop ----------
+    const uploadState = {
+      mp3: null,
+      mp4: null,
+      webp: null,
+      uploading: false,
+      mode: 'upload' // upload | manual
+    }
+
+    const el = (id) => document.getElementById(id)
+
+    function setDropText(ext, file) {
+      const suffix = ext === 'mp3' ? 'Mp3' : ext === 'mp4' ? 'Mp4' : 'Webp'
+      const text = el('drop' + suffix + 'Text')
+      const zone = el('drop' + suffix)
+      if (file) {
+        text.textContent = file.name + ' (' + formatSize(file.size) + ')'
+        zone.classList.add('has-file')
+      } else {
+        const labels = {
+          Mp3: 'Перетащите сюда mp3 или нажмите для выбора',
+          Mp4: 'Перетащите сюда mp4 или нажмите для выбора',
+          Webp: 'Перетащите сюда webp или нажмите для выбора'
+        }
+        text.textContent = labels[suffix]
+        zone.classList.remove('has-file')
+      }
+    }
+
+    function updateUploadControls() {
+      const busy = uploadState.uploading
+      const isUpload = uploadState.mode === 'upload'
+
+      el('uploadSteps').hidden = !isUpload
+      el('modeToggleBtn').disabled = busy
+      el('modeToggleBtn').textContent = isUpload
+        ? 'Заполнить вручную (файлы на сервере)'
+        : 'Загрузить файлы (drag-and-drop)'
+
+      el('uploadSubmitBtn').style.display = isUpload && !busy ? '' : 'none'
+      el('uploadSubmitBtn').disabled = busy
+
+      el('manualInfo').hidden = isUpload
+      el('manualSubmitBtn').style.display = !isUpload && !busy ? '' : 'none'
+
+      const hasAny = !!(uploadState.mp3 || uploadState.mp4 || uploadState.webp)
+      el('resetUploadBtn').style.display = (isUpload ? hasAny : true) ? '' : 'none'
+      el('resetUploadBtn').disabled = busy
+    }
+
+    // Предпросмотр ID и путей к файлам в ручном режиме
+    function updateManualInfo() {
+      const date = el('svcDate').value
+      const minister = el('svcMinister').value
+      const fileName = el('svcFileName').value.trim()
+
+      let idText = '—'
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        const existing = Object.keys(allServices).filter(k => k.startsWith(date + '-'))
+        let nextIndex = existing.length + 1
+        let id = `${date}-${nextIndex}`
+        while (Object.prototype.hasOwnProperty.call(allServices, id)) {
+          nextIndex++
+          id = `${date}-${nextIndex}`
+        }
+        idText = id
+      }
+      el('manualIdPreview').textContent = idText
+
+      const m = minister && allMinisters[minister]
+      const join = (dir, tail) => String(dir).replace(/\/+$/, '') + '/' + tail
+      const safeName = fileName || '<имя-файла>'
+      el('manualPathMp3').textContent = m && m.pathMp3
+        ? join(m.pathMp3, safeName + '.mp3') : '—'
+      el('manualPathMp4').textContent = m && m.pathMp4
+        ? join(m.pathMp4, safeName + '.mp4') : '—'
+      el('manualPathWebp').textContent = m && m.pathMp4
+        ? join(m.pathMp4, 'posters/' + safeName + '.webp') : '—'
+    }
+
+    function clearFile(ext) {
+      uploadState[ext] = null
+      const input = el('file' + (ext === 'webp' ? 'Webp' : ext.charAt(0).toUpperCase() + ext.slice(1)))
+      if (input) input.value = ''
+      setDropText(ext, null)
+    }
+
+    function resetUploadForm(keepFields = false) {
+      clearFile('mp3')
+      clearFile('mp4')
+      clearFile('webp')
+      uploadState.uploading = false
+      el('uploadProgress').hidden = true
+      el('uploadProgressBar').style.width = '0%'
+      el('uploadHint').textContent = ''
+      if (!keepFields) {
+        el('svcDate').value = todayLocal()
+        el('svcMinister').value = ''
+        el('svcName').value = ''
+        el('svcFileName').value = ''
+      }
+      updateManualInfo()
+      updateUploadControls()
+    }
+
+    function isValidFileName(name) {
+      return /^[A-Za-z0-9_\-()]+$/.test(name)
+    }
+
+    // Ручной режим: допускаем и старые имена (пробелы, апостроф), но без путей и запрещённых символов
+    function isValidManualFileName(name) {
+      if (!name || name.length > 200) return false
+      if (name.includes('..')) return false
+      return /^[^\/\\:*?"<>|\u0000-\u001f]+$/.test(name)
+    }
+
+    function validateFields(isManual = false) {
+      if (!el('svcDate').value) { showAlert('Укажите дату', 'error'); return false }
+      if (!el('svcMinister').value) { showAlert('Выберите служителя', 'error'); return false }
+      if (!el('svcName').value.trim()) { showAlert('Укажите название проповеди', 'error'); return false }
+      const fileName = el('svcFileName').value.trim()
+      if (!fileName) { showAlert('Укажите имя файла', 'error'); return false }
+      if (isManual) {
+        if (!isValidManualFileName(fileName)) {
+          showAlert('Недопустимое имя файла (без пути и символов / \\ : * ? " < > |, до 200 символов)', 'error')
+          return false
+        }
+      } else if (!isValidFileName(fileName)) {
+        showAlert('Имя файла: только латиница, цифры, _ - ( )', 'error')
+        return false
+      }
+      return true
+    }
+
+    async function handleMp3File(file) {
+      if (!file || uploadState.uploading) return
+      if (!/\.mp3$/i.test(file.name)) {
+        return showAlert('Нужен файл с расширением .mp3', 'error')
+      }
+      uploadState.mp3 = file
+      setDropText('mp3', file)
+      updateUploadControls()
+
+      el('uploadHint').textContent = 'Читаем теги mp3...'
+      const tags = await UploadUtils.parseMp3Tags(file)
+      if (uploadState.mp3 !== file) return
+      el('uploadHint').textContent = ''
+
+      if (tags.title) {
+        el('svcName').value = UploadUtils.cleanTitle(tags.title)
+      } else {
+        showAlert('В mp3 не найден тег названия — заполните вручную', 'error')
+      }
+
+      if (tags.artist) {
+        if (Object.prototype.hasOwnProperty.call(allMinisters, tags.artist)) {
+          el('svcMinister').value = tags.artist
+        } else {
+          showAlert(`Служитель «${tags.artist}» не найден в справочнике — выберите вручную`, 'error')
+        }
+      } else {
+        showAlert('В mp3 не найден тег исполнителя — выберите служителя вручную', 'error')
+      }
+
+      const generated = UploadUtils.generateFileName(file.name, tags)
+      if (generated) el('svcFileName').value = generated
+    }
+
+    function handleMp4File(file) {
+      if (!file || uploadState.uploading) return
+      if (!/\.mp4$/i.test(file.name)) {
+        return showAlert('Нужен файл с расширением .mp4', 'error')
+      }
+      uploadState.mp4 = file
+      setDropText('mp4', file)
+      updateUploadControls()
+    }
+
+    function handleWebpFile(file) {
+      if (!file || uploadState.uploading) return
+      if (!/\.webp$/i.test(file.name)) {
+        return showAlert('Нужен файл с расширением .webp', 'error')
+      }
+      uploadState.webp = file
+      setDropText('webp', file)
+      updateUploadControls()
+    }
+
+    function setupDropzone(zoneId, inputId, handler) {
+      const zone = el(zoneId)
+      const input = el(inputId)
+      zone.addEventListener('click', () => {
+        if (!uploadState.uploading) input.click()
+      })
+      zone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          if (!uploadState.uploading) input.click()
+        }
+      })
+      input.addEventListener('change', () => {
+        if (input.files && input.files[0]) handler(input.files[0])
+        input.value = ''
+      })
+      ;['dragenter', 'dragover'].forEach(evt => {
+        zone.addEventListener(evt, (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (!uploadState.uploading) zone.classList.add('dragover')
+        })
+      })
+      ;['dragleave', 'dragend'].forEach(evt => {
+        zone.addEventListener(evt, (e) => {
+          e.preventDefault()
+          zone.classList.remove('dragover')
+        })
+      })
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        zone.classList.remove('dragover')
+        if (uploadState.uploading) return
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
+        if (file) handler(file)
+      })
+    }
+
+    // Не даём браузеру открывать файл, если его бросили мимо зоны
+    document.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault()
+    })
+    document.addEventListener('drop', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault()
+    })
+
+    setupDropzone('dropMp3', 'fileMp3', handleMp3File)
+    setupDropzone('dropMp4', 'fileMp4', handleMp4File)
+    setupDropzone('dropWebp', 'fileWebp', handleWebpFile)
+
+    el('resetUploadBtn').addEventListener('click', () => {
+      if (uploadState.uploading) return
+      resetUploadForm()
+    })
+
+    // Переключение «загрузка файлов» / «ручной режим (файлы уже на сервере)»
+    el('modeToggleBtn').addEventListener('click', () => {
+      if (uploadState.uploading) return
+      uploadState.mode = uploadState.mode === 'upload' ? 'manual' : 'upload'
+      resetUploadForm(true)
+    })
+
+    // Обновление предпросмотра ID и путей в ручном режиме
+    ;['svcDate', 'svcMinister', 'svcName', 'svcFileName'].forEach((id) => {
+      el(id).addEventListener('input', updateManualInfo)
+      el(id).addEventListener('change', updateManualInfo)
+    })
+
+    // Ручное добавление записи (файлы загружены отдельно по FTP)
+    el('manualSubmitBtn').addEventListener('click', async () => {
+      if (uploadState.uploading) return
+      if (!validateFields(true)) return
+
+      uploadState.uploading = true
+      updateUploadControls()
+      try {
+        const res = await fetch('/api/data/services', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: el('svcDate').value,
+            minister: el('svcMinister').value,
+            name: el('svcName').value.trim(),
+            fileName: el('svcFileName').value.trim()
+          })
+        })
+        let data = {}
+        try { data = await res.json() } catch (e) {}
+        if (res.ok && data.success) {
+          uploadState.uploading = false
+          showAlert(`Служение добавлено: ${data.id}`, 'success')
+          resetUploadForm()
+          loadServices()
+        } else {
+          uploadState.uploading = false
+          showAlert(data.error || 'Ошибка сохранения', 'error')
+          updateUploadControls()
+        }
+      } catch (e) {
+        uploadState.uploading = false
+        showAlert('Ошибка сети при сохранении', 'error')
+        updateUploadControls()
+      }
+    })
+
+    el('uploadSubmitBtn').addEventListener('click', () => {
+      if (uploadState.uploading) return
+      if (!uploadState.mp3 || !uploadState.mp4 || !uploadState.webp) {
+        return showAlert('Нужны все три файла: mp3, mp4, webp', 'error')
+      }
+      if (!validateFields()) return
+
+      const fd = new FormData()
+      fd.append('date', el('svcDate').value)
+      fd.append('minister', el('svcMinister').value)
+      fd.append('name', el('svcName').value.trim())
+      fd.append('fileName', el('svcFileName').value.trim())
+      fd.append('mp3', uploadState.mp3, uploadState.mp3.name)
+      fd.append('mp4', uploadState.mp4, uploadState.mp4.name)
+      fd.append('webp', uploadState.webp, uploadState.webp.name)
+
+      uploadState.uploading = true
+      updateUploadControls()
+      el('uploadProgress').hidden = false
+      el('uploadProgressBar').style.width = '0%'
+      el('uploadHint').textContent = 'Загрузка... 0%'
+
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/data/services/upload')
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.min(100, Math.round(e.loaded / e.total * 100))
+          el('uploadProgressBar').style.width = pct + '%'
+          el('uploadHint').textContent = 'Загрузка... ' + pct + '%'
+        }
+      }
+      xhr.onload = () => {
+        uploadState.uploading = false
+        let data = {}
+        try { data = JSON.parse(xhr.responseText) } catch (e) {}
+        if (xhr.status === 200 && data.success) {
+          el('uploadHint').textContent = ''
+          el('uploadProgress').hidden = true
+          showAlert(`Служение добавлено: ${data.id}`, 'success')
+          resetUploadForm()
+          loadServices()
+        } else {
+          el('uploadHint').textContent = ''
+          showAlert(data.error || 'Ошибка загрузки', 'error')
+          updateUploadControls()
+        }
+      }
+      xhr.onerror = () => {
+        uploadState.uploading = false
+        el('uploadHint').textContent = ''
+        showAlert('Ошибка сети при загрузке', 'error')
+        updateUploadControls()
+      }
+      xhr.send(fd)
+    })
+
+    // Инициализация
+    el('svcDate').value = todayLocal()
+    loadMinisters()
+    loadServices()
+    updateManualInfo()
+    updateUploadControls()
   </script>
 </body>
 </html>
