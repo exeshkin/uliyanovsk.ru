@@ -83,7 +83,7 @@ function c() {
 				'Уилльям Маррион Бранхам' === i
 					? 'Уилльям Маррион Бранхам'
 					: `${t[s][i]}`
-		;((c.innerHTML = `${l} «${t[s].name}» - ${o}`), _.appendChild(c))
+		;((c.textContent = `${l} «${t[s].name}» - ${o}`), _.appendChild(c))
 	}
 	;(a.addEventListener('click', () => {
 		;(m.classList.remove('_active'),
@@ -110,7 +110,7 @@ function c() {
 		l.addEventListener('input', () => {
 			var e
 			;(c.classList.add('_active'),
-				(_.innerHTML = ''),
+				(_.textContent = ''),
 				l.value.length > 2
 					? (d.classList.add('_active'),
 						(e = l.value),
@@ -131,12 +131,13 @@ function c() {
 											'message',
 											'Уилльям Маррион Бранхам',
 										)
-								'' === _.innerHTML &&
-									(_.innerHTML =
+								'' === _.textContent &&
+									(_.textContent =
 										'Поиск не дал результатов, попробуйте ввести другой запрос')
 							})
 							.catch(t => {
 								console.error('Ошибка при загрузке данных:', t)
+								_.textContent = 'Ошибка загрузки данных. Попробуйте обновить страницу.'
 							}))
 					: (d.classList.remove('_active'),
 						l.value.length < 1 && c.classList.remove('_active')))
