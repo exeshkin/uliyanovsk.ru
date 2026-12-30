@@ -47,3 +47,6 @@ config*.local.json
 .local.env
 
 node_modules/
+
+# Служебные страницы сайта (не храним в Git)
+uliyanovsk.ru/z*.html
