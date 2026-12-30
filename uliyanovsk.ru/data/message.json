@@ -1530,5 +1530,25 @@
 	"1947-12-07-1": {
 		"name": "Переживания",
 		"fileName": "1947_12_07_Perezhivaniya"
+	},
+	"1956-10-04-1": {
+		"name": "Брачная Вечеря",
+		"fileName": "1956_10_04_Brachnaya_Vecherya"
+	},
+	"1959-07-08-1": {
+		"name": "Посвящение здания Господу",
+		"fileName": "1959_07_08_Posvyashchenie_zdaniya_Gospodu"
+	},
+	"1957-09-25-1": {
+		"name": "Вопросы и ответы по Посланию к Евреям, часть 1",
+		"fileName": "1957_09_25_Voprosy_i_otvety_po_Poslaniyu_k_Evreyam_ch1"
+	},
+	"1957-10-02-1": {
+		"name": "Вопросы и ответы по Посланию к Евреям, часть 2",
+		"fileName": "1957_10_02_Voprosy_i_otvety_po_Poslaniyu_k_Evreyam_ch2"
+	},
+	"1957-10-06-1": {
+		"name": "Вопросы и ответы по Посланию к Евреям, часть 3",
+		"fileName": "1957_10_06_Voprosy_i_otvety_po_Poslaniyu_k_Evreyam_ch3"
 	}
 }

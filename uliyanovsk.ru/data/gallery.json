@@ -118,20 +118,6 @@
 		"urlScreen": "2024-11-Rozhok.webp",
 		"numberOfPhotos": 93
 	},
-	"2024-10-28-23-00": {
-		"category": "Видеообзор",
-		"name": "Поездка в Башкирию",
-		"nameOptional": "",
-		"whenWasThat": "Август 2024",
-		"urlScreen": "2024-08-Bashkiriiya.webp"
-	},
-	"2024-09-22-23-00": {
-		"category": "Видеообзор",
-		"name": "Поездка в Казань",
-		"nameOptional": "",
-		"whenWasThat": "Сентябрь 2024",
-		"urlScreen": "2024-09-Poezdka-v-Kazan.webp"
-	},
 	"2026-06-01-1": {
 		"category": "Видеообзор",
 		"name": "30-я годовщина церкви «Общение Христиан»",
@@ -147,5 +133,21 @@
 		"urlScreen": "2026-05-Obshchenie-Hristian-30.webp",
 		"urlGallery": "files/foto/2026-05-Obshchenie-Hristian-30/",
 		"numberOfPhotos": 62
+	},
+	"2026-07-13-1": {
+		"category": "Фотоальбом",
+		"name": "Поездка на Кавказ",
+		"nameOptional": "",
+		"whenWasThat": "Июнь-Июль 2026",
+		"urlScreen": "2026-07-Kavkaz.webp",
+		"urlGallery": "files/foto/2026-07-Kavkaz/",
+		"numberOfPhotos": 99
+	},
+	"2026-07-13-2": {
+		"category": "Видеообзор",
+		"name": "Поездка на Кавказ",
+		"nameOptional": "",
+		"whenWasThat": "Июнь-Июль 2026",
+		"urlScreen": "2026-07-Kavkaz.webp"
 	}
 }
