@@ -540,46 +540,481 @@ router.delete('/messages/:id', (req, res) => {
 })
 
 // --- PSALMS ---
+const PSALM_NEW_MARK = '✳'
+
+const isValidPsalmYear = (year) => /^\d{4}$/.test(String(year)) && Number(year) >= 2000 && Number(year) <= 2100
+
+const stripPsalmNewMark = (name) => String(name == null ? '' : name).trim().replace(/^\s*✳\s*/, '').trim()
+const isPsalmNewName = (name) => /^\s*✳\s*/.test(String(name == null ? '' : name))
+const buildPsalmName = (name, isNew) => {
+  const clean = stripPsalmNewMark(name)
+  return isNew ? PSALM_NEW_MARK + ' ' + clean : clean
+}
+
+const isValidPsalmUploadFileName = (fileName) => sanitizeFileName(fileName) !== null
+const isValidManualPsalmFileName = (fileName) => {
+  const s = String(fileName || '').trim()
+  if (!s || s.length > 200 || s.includes('..')) return false
+  return /^[^\/\\:*?"<>|\u0000-\u001f]+$/.test(s)
+}
+
+const getPsalmTargets = (year, fileName) => {
+  const dirMp3 = path.join(FILES_ROOT, 'mp3', 'songs', String(year))
+  const dirMp4 = path.join(FILES_ROOT, 'video', 'songs', String(year))
+  const dirWebp = path.join(dirMp4, 'poster-psalms')
+  return {
+    dirs: { mp3: dirMp3, mp4: dirMp4, webp: dirWebp },
+    files: {
+      mp3: path.join(dirMp3, fileName + '.mp3'),
+      mp4: path.join(dirMp4, fileName + '.mp4'),
+      webp: path.join(dirWebp, fileName + '.webp')
+    }
+  }
+}
+
+const getSafePsalmTarget = (year, fileName, ext) => {
+  if (!isValidPsalmYear(year) || !fileName) return null
+  if (!['mp3', 'mp4', 'webp'].includes(ext)) return null
+  const target = path.resolve(getPsalmTargets(year, fileName).files[ext])
+  if (!isInsideDir(FILES_ROOT, target)) return null
+  return target
+}
+
+const relSitePath = (p) => path.relative(SITE_ROOT, p).split(path.sep).join('/')
+
+const getPsalmFileStatus = (year, fileName) => ['mp3', 'mp4', 'webp'].map(type => {
+  const target = getSafePsalmTarget(year, fileName, type)
+  return {
+    type,
+    path: target ? relSitePath(target) : null,
+    exists: !!(target && fs.existsSync(target))
+  }
+})
+
+const nextPsalmNum = (yearData) => {
+  const nums = Object.keys(yearData || {}).map(Number).filter(Number.isFinite)
+  return nums.length ? Math.max(...nums) + 1 : 1
+}
+
+const getReferencedPsalmPaths = (data, exclude) => {
+  const set = new Set()
+  const psalms = (data && data.psalms) || {}
+  for (const y of Object.keys(psalms)) {
+    const entries = psalms[y] || {}
+    for (const num of Object.keys(entries)) {
+      if (exclude && exclude.all) {
+        if (String(exclude.year) === String(y)) continue
+      } else if (exclude && String(exclude.year) === String(y) && String(exclude.num) === String(num)) {
+        continue
+      }
+      const fn = entries[num] && entries[num].fileName
+      if (!fn) continue
+      for (const type of ['mp3', 'mp4', 'webp']) {
+        const target = getSafePsalmTarget(y, fn, type)
+        if (target) set.add(target)
+      }
+    }
+  }
+  return set
+}
+
+const deletePsalmFiles = (year, fileName, referenced) => {
+  const removed = []
+  if (!fileName) return removed
+  for (const type of ['mp3', 'mp4', 'webp']) {
+    const target = getSafePsalmTarget(year, fileName, type)
+    if (!target) continue
+    if (referenced && referenced.has(target)) continue
+    try {
+      if (fs.existsSync(target)) {
+        fs.unlinkSync(target)
+        removed.push(relSitePath(target))
+      }
+    } catch (e) {}
+  }
+  return removed
+}
+
 router.get('/psalms', (req, res) => {
   try { res.json(readJson('psalms.json')) } catch (e) { res.status(500).json({ error: 'Ошибка чтения файла' }) }
+})
+router.get('/psalms/:year/:num/files', (req, res) => {
+  try {
+    const data = readJson('psalms.json')
+    const { year, num } = req.params
+    const item = data.psalms && data.psalms[year] && data.psalms[year][num]
+    if (!item) return res.status(404).json({ error: 'Запись не найдена' })
+    res.json({ files: getPsalmFileStatus(year, item.fileName) })
+  } catch (e) { res.status(500).json({ error: 'Ошибка чтения файла' }) }
+})
+router.get('/psalms/:year/files', (req, res) => {
+  try {
+    const data = readJson('psalms.json')
+    const { year } = req.params
+    const entries = data.psalms && data.psalms[year]
+    if (!entries) return res.status(404).json({ error: 'Год не найден' })
+    const files = []
+    for (const num of Object.keys(entries)) {
+      const item = entries[num]
+      if (!item) continue
+      for (const f of getPsalmFileStatus(year, item.fileName)) {
+        if (f.exists) files.push({ ...f, num: String(num) })
+      }
+    }
+    res.json({ files })
+  } catch (e) { res.status(500).json({ error: 'Ошибка чтения файла' }) }
 })
 router.post('/psalms', (req, res) => {
   try {
     const data = readJson('psalms.json')
-    const { year, name, fileName, hasVideo } = req.body
-    if (!year || !name || !fileName) return res.status(400).json({ error: 'Заполните все поля' })
+    const body = req.body || {}
+    const year = String(body.year || '').trim()
+    const name = stripPsalmNewMark(body.name)
+    const fileName = String(body.fileName || '').trim()
+    const hasVideo = body.hasVideo === true || body.hasVideo === 'true'
+    const isNew = typeof body.isNew === 'boolean'
+      ? body.isNew
+      : !(body.isNew === 'false' || body.isNew === false)
+
+    if (!isValidPsalmYear(year)) return res.status(400).json({ error: 'Укажите корректный год' })
+    if (!name) return res.status(400).json({ error: 'Заполните все поля' })
+    if (name.length > 500) return res.status(400).json({ error: 'Слишком длинное название' })
+    if (!isValidManualPsalmFileName(fileName)) return res.status(400).json({ error: 'Недопустимое имя файла' })
+
+    if (!data.psalms) data.psalms = {}
     if (!data.psalms[year]) data.psalms[year] = {}
-    const nums = Object.keys(data.psalms[year]).map(Number)
-    const nextNum = nums.length > 0 ? Math.max(...nums) + 1 : 1
+    const dup = Object.entries(data.psalms[year]).find(([k, item]) => item && item.fileName === fileName)
+    if (dup) return res.status(400).json({ error: `Псалом с таким именем файла уже существует (№${dup[0]})` })
+
+    const nextNum = nextPsalmNum(data.psalms[year])
     data.psalms[year][String(nextNum)] = {
-      name,
+      name: buildPsalmName(name, isNew),
       fileName,
-      hasVideo: hasVideo === true || hasVideo === 'true'
+      hasVideo
     }
     writeJson('psalms.json', data)
     res.json({ success: true, num: nextNum })
+  } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
+})
+router.patch('/psalms/:year/:num/new', (req, res) => {
+  try {
+    const data = readJson('psalms.json')
+    const { year, num } = req.params
+    const item = data.psalms && data.psalms[year] && data.psalms[year][num]
+    if (!item) return res.status(404).json({ error: 'Запись не найдена' })
+    const body = req.body || {}
+    const isNew = typeof body.isNew === 'boolean' ? body.isNew : !isPsalmNewName(item.name)
+    item.name = buildPsalmName(item.name, isNew)
+    writeJson('psalms.json', data)
+    res.json({ success: true, isNew, name: item.name })
+  } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
+})
+router.patch('/psalms/:year/order', (req, res) => {
+  try {
+    const data = readJson('psalms.json')
+    const { year } = req.params
+    const yearData = data.psalms && data.psalms[year]
+    if (!yearData) return res.status(404).json({ error: 'Год не найден' })
+    const rawOrder = req.body && req.body.order
+    if (!Array.isArray(rawOrder)) return res.status(400).json({ error: 'Некорректный порядок записей' })
+    const order = rawOrder.map(String)
+    const existingKeys = Object.keys(yearData)
+    if (order.length !== existingKeys.length) return res.status(400).json({ error: 'Список записей устарел, обновите страницу' })
+    const existingSet = new Set(existingKeys)
+    const seen = new Set()
+    for (const key of order) {
+      if (!existingSet.has(key) || seen.has(key)) {
+        return res.status(400).json({ error: 'Список записей устарел, обновите страницу' })
+      }
+      seen.add(key)
+    }
+    const total = order.length
+    const newYearData = {}
+    order.forEach((oldKey, idx) => {
+      newYearData[String(total - idx)] = yearData[oldKey]
+    })
+    data.psalms[year] = newYearData
+    writeJson('psalms.json', data)
+    res.json({ success: true })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
 })
 router.delete('/psalms/:year/:num', (req, res) => {
   try {
     const data = readJson('psalms.json')
     const { year, num } = req.params
-    if (!data.psalms[year] || !data.psalms[year][num]) return res.status(404).json({ error: 'Запись не найдена' })
+    if (!data.psalms || !data.psalms[year] || !data.psalms[year][num]) {
+      return res.status(404).json({ error: 'Запись не найдена' })
+    }
+    const item = data.psalms[year][num]
+    const deleteFiles = req.query.deleteFiles === '1' || req.query.deleteFiles === 'true'
+    const referenced = deleteFiles ? getReferencedPsalmPaths(data, { year, num }) : null
     delete data.psalms[year][num]
     if (Object.keys(data.psalms[year]).length === 0) delete data.psalms[year]
     writeJson('psalms.json', data)
-    res.json({ success: true })
+    const removedFiles = deleteFiles ? deletePsalmFiles(year, item.fileName, referenced) : []
+    res.json({ success: true, removedFiles })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
 })
 router.delete('/psalms/:year', (req, res) => {
   try {
     const data = readJson('psalms.json')
     const { year } = req.params
-    if (!data.psalms[year]) return res.status(404).json({ error: 'Год не найден' })
+    if (!data.psalms || !data.psalms[year]) return res.status(404).json({ error: 'Год не найден' })
+    const deleteFiles = req.query.deleteFiles === '1' || req.query.deleteFiles === 'true'
+    const entries = Object.values(data.psalms[year] || {})
+    const referenced = deleteFiles ? getReferencedPsalmPaths(data, { year, all: true }) : null
     delete data.psalms[year]
     writeJson('psalms.json', data)
-    res.json({ success: true })
+    const removedFiles = []
+    if (deleteFiles) {
+      for (const item of entries) {
+        if (!item || !item.fileName) continue
+        removedFiles.push(...deletePsalmFiles(year, item.fileName, referenced))
+      }
+    }
+    res.json({ success: true, removedFiles })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
+})
+
+// --- ЗАГРУЗКА ФАЙЛОВ ПСАЛМА (mp3 + опционально mp4 + webp) ---
+async function handlePsalmUpload(req, res) {
+  const contentType = req.headers['content-type'] || ''
+  if (!contentType.startsWith('multipart/form-data')) {
+    return res.status(400).json({ error: 'Ожидается multipart/form-data' })
+  }
+
+  fs.mkdirSync(UPLOAD_TMP, { recursive: true })
+  cleanupStaleStaging()
+
+  let bb
+  try {
+    bb = busboy({
+      headers: req.headers,
+      limits: {
+        fileSize: MAX_UPLOAD_FILE_SIZE,
+        files: 3,
+        fields: 20,
+        fieldSize: 8192
+      }
+    })
+  } catch (e) {
+    return res.status(400).json({ error: 'Некорректный запрос загрузки' })
+  }
+
+  const fields = {}
+  const staged = {}
+  const filePromises = []
+  let filesError = null
+
+  const cleanupStaged = () => {
+    for (const ext of Object.keys(staged)) safeUnlink(staged[ext].tmpPath)
+  }
+
+  bb.on('field', (name, value, info) => {
+    if (info && info.valueTruncated) return
+    if (['year', 'name', 'fileName', 'isNew'].includes(name)) {
+      fields[name] = value
+    }
+  })
+
+  bb.on('file', (name, stream, info) => {
+    const ext = name
+    if (!['mp3', 'mp4', 'webp'].includes(ext)) {
+      filesError = filesError || 'Недопустимое поле файла'
+      stream.resume()
+      return
+    }
+    if (staged[ext]) {
+      filesError = filesError || 'Файл передан дважды'
+      stream.resume()
+      return
+    }
+    const tmpPath = path.join(UPLOAD_TMP, 'ps-' + crypto.randomBytes(12).toString('hex') + '.' + ext + '.part')
+    staged[ext] = { tmpPath, size: 0, tooLarge: false }
+    stream.on('data', (chunk) => { staged[ext].size += chunk.length })
+    stream.on('limit', () => { staged[ext].tooLarge = true })
+    const ws = fs.createWriteStream(tmpPath)
+    filePromises.push(new Promise((resolve, reject) => {
+      pipeline(stream, ws, (err) => {
+        if (err) return reject(err)
+        if (staged[ext].tooLarge) {
+          const e = new Error('Файл слишком большой')
+          e.code = 'TOO_LARGE'
+          return reject(e)
+        }
+        resolve()
+      })
+    }))
+  })
+
+  bb.on('filesLimit', () => { filesError = filesError || 'Слишком много файлов' })
+  bb.on('partsLimit', () => { filesError = filesError || 'Слишком много частей запроса' })
+  bb.on('fieldsLimit', () => { filesError = filesError || 'Слишком много полей' })
+
+  const busboyDone = new Promise((resolve, reject) => {
+    bb.on('close', resolve)
+    bb.on('error', reject)
+    req.on('aborted', () => reject(new Error('Загрузка прервана')))
+  })
+
+  req.pipe(bb)
+
+  try {
+    await busboyDone
+    await Promise.all(filePromises)
+  } catch (e) {
+    await Promise.allSettled(filePromises)
+    cleanupStaged()
+    if (e && e.code === 'TOO_LARGE') {
+      return res.status(413).json({ error: `Файл слишком большой (максимум ${Math.round(MAX_UPLOAD_FILE_SIZE / (1024 * 1024))} МБ)` })
+    }
+    return res.status(400).json({ error: 'Ошибка приёма файлов: ' + (e && e.message ? e.message : 'неизвестная ошибка') })
+  }
+
+  if (filesError) {
+    cleanupStaged()
+    return res.status(400).json({ error: filesError })
+  }
+
+  const year = String(fields.year || '').trim()
+  const name = stripPsalmNewMark(fields.name)
+  const fileName = sanitizeFileName(fields.fileName)
+  const isNew = !(fields.isNew === 'false' || fields.isNew === false)
+
+  if (!isValidPsalmYear(year)) { cleanupStaged(); return res.status(400).json({ error: 'Укажите корректный год' }) }
+  if (!name || name.length > 500) { cleanupStaged(); return res.status(400).json({ error: 'Укажите название псалма' }) }
+  if (!fileName) { cleanupStaged(); return res.status(400).json({ error: 'Недопустимое имя файла (только латиница, цифры, _ - ( ) )' }) }
+  if (!staged.mp3) { cleanupStaged(); return res.status(400).json({ error: 'Не загружен файл .mp3' }) }
+  if (staged.webp && !staged.mp4) { cleanupStaged(); return res.status(400).json({ error: 'Файл .webp можно загрузить только вместе с .mp4' }) }
+  if (staged.mp4 && !staged.webp) { cleanupStaged(); return res.status(400).json({ error: 'Не загружен файл .webp для видео' }) }
+
+  const presentExts = ['mp3']
+  if (staged.mp4) presentExts.push('mp4', 'webp')
+
+  for (const ext of presentExts) {
+    let ok = false
+    try { ok = validateFileSignature(readHeadBytes(staged[ext].tmpPath, 64), ext) } catch (e) {}
+    if (!ok) {
+      cleanupStaged()
+      return res.status(400).json({ error: `Файл .${ext} не распознан как корректный ${ext.toUpperCase()}` })
+    }
+  }
+
+  const totalBytes = presentExts.reduce((sum, ext) => sum + staged[ext].size, 0)
+  try {
+    const st = fs.statfsSync(FILES_ROOT)
+    const avail = Number(st.bavail) * Number(st.bsize)
+    if (avail < totalBytes + MIN_FREE_SPACE) {
+      cleanupStaged()
+      return res.status(507).json({ error: 'Недостаточно места на диске сервера' })
+    }
+  } catch (e) {}
+
+  let targets
+  try {
+    targets = getPsalmTargets(year, fileName)
+    for (const ext of presentExts) {
+      const dest = path.resolve(targets.files[ext])
+      if (!isInsideDir(FILES_ROOT, dest)) throw new Error('Недопустимый путь')
+      targets.files[ext] = dest
+    }
+  } catch (e) {
+    cleanupStaged()
+    return res.status(500).json({ error: 'Ошибка определения путей: ' + (e.message || '') })
+  }
+
+  let newData, num, updated
+  try {
+    const data = readJson('psalms.json')
+    if (!data.psalms) data.psalms = {}
+    if (!data.psalms[year]) data.psalms[year] = {}
+    const yearData = data.psalms[year]
+    const existingEntry = Object.entries(yearData).find(([k, item]) => item && item.fileName === fileName)
+    updated = !!existingEntry
+    num = updated ? existingEntry[0] : String(nextPsalmNum(yearData))
+    const entry = {
+      name: buildPsalmName(name, isNew),
+      fileName,
+      hasVideo: !!staged.mp4
+    }
+    newData = {
+      ...data,
+      psalms: {
+        ...data.psalms,
+        [year]: { ...yearData, [num]: entry }
+      }
+    }
+  } catch (e) {
+    cleanupStaged()
+    return res.status(500).json({ error: 'Ошибка чтения psalms.json' })
+  }
+
+  const jsonPath = path.join(DATA_DIR, 'psalms.json')
+  const jsonTmp = path.join(DATA_DIR, '.psalms.' + crypto.randomBytes(8).toString('hex') + '.tmp')
+  let jsonStat = null
+  try { jsonStat = fs.statSync(jsonPath) } catch (e) {}
+
+  const backups = []
+  const created = []
+  let committed = false
+
+  try {
+    fs.writeFileSync(jsonTmp, JSON.stringify(newData, null, '\t'), 'utf8')
+
+    for (const ext of presentExts) {
+      const dest = targets.files[ext]
+      const src = staged[ext].tmpPath
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      let destStat = null
+      let dirStat = null
+      try { destStat = fs.statSync(dest) } catch (e) {}
+      if (destStat) {
+        const bak = dest + '.bak-' + crypto.randomBytes(4).toString('hex')
+        fs.renameSync(dest, bak)
+        backups.push({ dest, bak })
+      } else {
+        try { dirStat = fs.statSync(path.dirname(dest)) } catch (e) {}
+      }
+      fs.renameSync(src, dest)
+      delete staged[ext]
+      created.push(dest)
+      if (destStat) {
+        applyOwnerPerms(dest, destStat)
+      } else if (dirStat) {
+        applyOwnerPerms(dest, { uid: dirStat.uid, gid: dirStat.gid, mode: 0o644 })
+      }
+    }
+
+    if (jsonStat && process.platform !== 'win32') {
+      try {
+        fs.chmodSync(jsonTmp, jsonStat.mode & 0o777)
+        fs.chownSync(jsonTmp, jsonStat.uid, jsonStat.gid)
+      } catch (e) {}
+    }
+    fs.renameSync(jsonTmp, jsonPath)
+    committed = true
+  } catch (e) {
+    for (const p of created) safeUnlink(p)
+    for (const b of backups) {
+      try { fs.renameSync(b.bak, b.dest) } catch (e2) { console.error('psalms upload rollback:', e2) }
+    }
+    safeUnlink(jsonTmp)
+    cleanupStaged()
+    return res.status(500).json({ error: 'Ошибка сохранения: ' + (e.message || 'неизвестная ошибка') })
+  }
+
+  if (committed) {
+    for (const b of backups) safeUnlink(b.bak)
+    cleanupStaged()
+    return res.json({ success: true, num, updated })
+  }
+}
+
+router.post('/psalms/upload', (req, res) => {
+  handlePsalmUpload(req, res).catch((e) => {
+    console.error('psalms/upload:', e)
+    if (!res.headersSent) res.status(500).json({ error: 'Ошибка загрузки' })
+  })
 })
 
 // --- MUSIC ---
@@ -705,16 +1140,29 @@ router.put('/psalms/:year/:num', (req, res) => {
   try {
     const data = readJson('psalms.json')
     const { year, num } = req.params
-    const { name, fileName, hasVideo } = req.body
-    if (!name || !fileName) return res.status(400).json({ error: 'Заполните все поля' })
+    const body = req.body || {}
+    const name = stripPsalmNewMark(body.name)
+    const fileName = String(body.fileName || '').trim()
+    const hasVideo = body.hasVideo === true || body.hasVideo === 'true'
+    const existing = data.psalms && data.psalms[year] && data.psalms[year][num]
+
+    if (!isValidPsalmYear(year)) return res.status(400).json({ error: 'Некорректный год' })
+    if (!name) return res.status(400).json({ error: 'Заполните все поля' })
+    if (name.length > 500) return res.status(400).json({ error: 'Слишком длинное название' })
+    if (!isValidManualPsalmFileName(fileName)) return res.status(400).json({ error: 'Недопустимое имя файла' })
+    let isNew
+    if (typeof body.isNew === 'boolean') isNew = body.isNew
+    else if (body.isNew === 'false' || body.isNew === false) isNew = false
+    else if (body.isNew === 'true' || body.isNew === true) isNew = true
+    else isNew = existing ? isPsalmNewName(existing.name) : true
+    if (!data.psalms) data.psalms = {}
     if (!data.psalms[year]) data.psalms[year] = {}
-    data.psalms[year][num] = {
-      name,
-      fileName,
-      hasVideo: hasVideo === true || hasVideo === 'true'
-    }
+    const dup = Object.entries(data.psalms[year]).find(([k, item]) => k !== String(num) && item && item.fileName === fileName)
+    if (dup) return res.status(400).json({ error: `Псалом с таким именем файла уже существует (№${dup[0]})` })
+    const savedName = buildPsalmName(name, isNew)
+    data.psalms[year][num] = { name: savedName, fileName, hasVideo }
     writeJson('psalms.json', data)
-    res.json({ success: true })
+    res.json({ success: true, name: savedName, isNew })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
 })
 

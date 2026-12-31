@@ -1120,3 +1120,275 @@ body.nav-locked {
     width: 176px;
   }
 }
+
+/* --- Псалмы: мультизагрузка, пакетная таблица, сортировка --- */
+.zone-files {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.zone-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  background: var(--chip-bg);
+  border-radius: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.zone-file span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.zone-file button {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--danger);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.zone-file button:hover {
+  color: var(--danger-dark);
+}
+
+.check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.check-label input[type="checkbox"],
+.table input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0 8px;
+}
+
+.batch-attach {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.attach-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.inline-edit-sm {
+  min-width: 130px;
+  font-size: 12.5px;
+  padding: 5px 8px;
+}
+
+.row-messages {
+  font-size: 12px;
+  line-height: 1.35;
+  margin-top: 4px;
+}
+
+.row-messages:empty {
+  display: none;
+}
+
+.msg-error {
+  color: var(--danger-dark);
+}
+
+.msg-warn {
+  color: #b7791f;
+}
+
+.msg-ok {
+  color: var(--success-dark);
+}
+
+.table tr.row-error td {
+  background: #fff5f5;
+}
+
+.table tr.row-dragging {
+  opacity: 0.45;
+}
+
+.td-drag {
+  white-space: nowrap;
+}
+
+.drag-handle {
+  display: inline-block;
+  cursor: grab;
+  padding: 4px 6px;
+  margin-right: 2px;
+  color: var(--text-muted);
+  user-select: none;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.btn-icon {
+  padding: 4px 7px;
+  min-height: 28px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.modal-wide {
+  max-width: 560px;
+}
+
+.delete-files {
+  margin: 0 0 16px;
+  padding-left: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.delete-files li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.delete-files code {
+  font-family: Consolas, Menlo, monospace;
+  font-size: 12px;
+  background: #eef1f5;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+@media (max-width: 768px) {
+  .drag-handle {
+    display: none;
+  }
+
+  .batch-head {
+    align-items: flex-start;
+  }
+
+  .attach-line {
+    justify-content: flex-end;
+  }
+}
+
+/* --- Псалмы: выделение строк и ширины пакетной таблицы --- */
+.td-check {
+  width: 38px;
+  text-align: center;
+}
+
+.td-check input[type="checkbox"] {
+  cursor: pointer;
+}
+
+.table th.td-check {
+  text-align: center;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.table td.td-check {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.table tr.row-selected td {
+  background: #eef6ff;
+}
+
+.table tr.row-selected:hover td {
+  background: #e4f0fd;
+}
+
+.batch-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1000px;
+}
+
+.batch-col-mark { width: 4%; }
+.batch-col-mp3 { width: 12%; }
+.batch-col-name { width: 29%; }
+.batch-col-file { width: 25%; }
+.batch-col-video { width: 17%; }
+.batch-col-status { width: 13%; }
+
+.batch-table .batch-mp3-cell {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.batch-table .inline-edit,
+.batch-table .inline-edit-sm {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.batch-table .batch-attach {
+  min-width: 0;
+  width: 100%;
+}
+
+.batch-table .attach-line {
+  width: 100%;
+}
+
+.batch-table .attach-line select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.batch-table .row-messages {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 768px) {
+  .batch-table {
+    table-layout: auto;
+    min-width: 0;
+  }
+}

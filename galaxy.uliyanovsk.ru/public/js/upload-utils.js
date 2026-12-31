@@ -93,6 +93,33 @@
     return prefix || slug
   }
 
+  // Название псалма для админки: дата-префикс + « — » + название (без метки ✳).
+  // «26-1227 …» + Title «26-1227 – Третье горе» -> «26-1227 — Третье горе»
+  function generatePsalmName(originalName, tags) {
+    const base = String(originalName || '').replace(/\.[^.]+$/, '').trim()
+    const title = tags && tags.title ? String(tags.title).trim() : ''
+    const artist = tags && tags.artist ? String(tags.artist).trim() : ''
+
+    const fromName = parseDatePrefix(base)
+    const fromTitle = parseDatePrefix(title)
+    const prefix = fromName.prefix || fromTitle.prefix
+
+    let rest = ''
+    if (title) rest = cleanTitle(title)
+    if (!rest) {
+      rest = fromName.rest.replace(/^\s*[-–—:.]?\s*/, '').trim()
+      if (artist) {
+        const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+        if (norm(rest).startsWith(norm(artist))) {
+          rest = rest.slice(artist.length).replace(/^\s*[-–—:.]?\s*/, '').trim()
+        }
+      }
+    }
+
+    if (prefix && rest) return prefix + ' — ' + rest
+    return prefix || rest
+  }
+
   // --- Чтение ID3-тегов mp3 ---
   function decodeId3Text(bytes, encoding) {
     if (!bytes || !bytes.length) return ''
@@ -249,6 +276,7 @@
     slugify,
     cleanTitle,
     generateFileName,
+    generatePsalmName,
     parseMp3Tags,
     parseId3v2Buffer,
     parseId3v1Buffer

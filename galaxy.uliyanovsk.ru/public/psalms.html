@@ -15,55 +15,178 @@
       <h1>Псалмы</h1>
 
       <div class="card" id="formCard">
-        <h2 id="formTitle">Добавить псалом</h2>
-        <div class="form-group">
+        <div class="card-head">
+          <h2 id="formTitle">Добавить псалом</h2>
+          <button class="btn btn-sm" id="modeToggleBtn" type="button">Заполнить вручную (файлы на сервере)</button>
+        </div>
+
+        <div class="form-group" style="max-width:176px;">
           <label>Год</label>
           <input type="number" id="psalmYear" min="2000" max="2100">
         </div>
-        <div class="form-group">
-          <label>Номер (заполняется автоматически)</label>
-          <input type="text" id="psalmNum" placeholder="заполняется автоматически">
-        </div>
-        <div class="form-group">
-          <label>Название</label>
-          <input type="text" id="psalmName" placeholder="25-0107 — Название псалма">
-        </div>
-        <div class="form-group">
-          <label>Имя файла (без расширения)</label>
-          <input type="text" id="psalmFileName" placeholder="25-0107_Nazvanie_psalma">
-        </div>
-        <div class="form-group">
-          <div class="toggle-row">
-            <label class="toggle">
-              <input type="checkbox" id="psalmHasVideo" checked>
-              <span class="toggle-slider"></span>
-            </label>
-            <span>Есть видео</span>
+
+        <div id="uploadBlock">
+          <div class="upload-steps" id="uploadSteps">
+            <div class="upload-step" id="stepMp3">
+              <div class="step-title">1. Аудио (mp3) — обязательно <span id="countMp3" class="muted"></span></div>
+              <div class="dropzone" id="dropMp3" tabindex="0" role="button">
+                <input type="file" id="fileMp3" accept=".mp3,audio/mpeg" multiple hidden>
+                <span class="dropzone-text" id="dropMp3Text">Перетащите mp3 или нажмите для выбора (можно несколько)</span>
+              </div>
+              <div class="zone-files" id="listMp3"></div>
+            </div>
+
+            <div class="upload-step" id="stepMp4">
+              <div class="step-title">2. Видео (mp4) — если есть <span id="countMp4" class="muted"></span></div>
+              <div class="dropzone" id="dropMp4" tabindex="0" role="button">
+                <input type="file" id="fileMp4" accept=".mp4,video/mp4" multiple hidden>
+                <span class="dropzone-text" id="dropMp4Text">Перетащите mp4 или нажмите для выбора (если есть видео)</span>
+              </div>
+              <div class="zone-files" id="listMp4"></div>
+            </div>
+
+            <div class="upload-step" id="stepWebp">
+              <div class="step-title">3. Постер (webp) — обязательно для mp4 <span id="countWebp" class="muted"></span></div>
+              <div class="dropzone" id="dropWebp" tabindex="0" role="button">
+                <input type="file" id="fileWebp" accept=".webp,image/webp" multiple hidden>
+                <span class="dropzone-text" id="dropWebpText">Перетащите webp или нажмите для выбора</span>
+              </div>
+              <div class="zone-files" id="listWebp"></div>
+            </div>
+          </div>
+
+          <div id="uploadEmptyHint" class="muted">Перетащите один или несколько mp3 в первую зону.</div>
+
+          <div id="singleBlock" hidden>
+            <div class="form-grid">
+              <div class="form-group span-2">
+                <label>Название</label>
+                <input type="text" id="upName" placeholder="26-0107 — Название псалма">
+              </div>
+              <div class="form-group span-2">
+                <label>Имя файла (без расширения)</label>
+                <input type="text" id="upFileName" placeholder="26-0107_Nazvanie_psalma">
+              </div>
+            </div>
+            <div class="toggle-row" style="margin-top:8px;">
+              <label class="check-label"><input type="checkbox" id="upIsNew" checked> ✳ Новая запись</label>
+            </div>
+            <div class="manual-info" id="singlePaths"></div>
+            <div class="row-messages" id="singleMessages"></div>
+            <div class="btn-row form-actions">
+              <button class="btn btn-success" id="singleSubmitBtn" type="button">Загрузить</button>
+              <button class="btn" id="singleResetBtn" type="button">Очистить</button>
+            </div>
+            <div class="upload-progress" id="singleProgress" hidden>
+              <div class="upload-progress-bar" id="singleProgressBar"></div>
+            </div>
+            <div class="muted" id="singleHint" style="margin-top:6px;"></div>
+          </div>
+
+          <div id="batchBlock" hidden>
+            <div class="batch-head">
+              <div class="muted" id="batchSummary"></div>
+              <div class="btn-row">
+                <button class="btn btn-success" id="batchSubmitBtn" type="button">Загрузить все</button>
+                <button class="btn" id="batchResetBtn" type="button">Очистить</button>
+              </div>
+            </div>
+            <div class="row-messages" id="batchMessages"></div>
+            <div class="table-wrap">
+              <table class="table batch-table">
+                <colgroup>
+                  <col class="batch-col-mark">
+                  <col class="batch-col-mp3">
+                  <col class="batch-col-name">
+                  <col class="batch-col-file">
+                  <col class="batch-col-video">
+                  <col class="batch-col-status">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>✳</th>
+                    <th>mp3</th>
+                    <th>Название</th>
+                    <th>Имя файла</th>
+                    <th>Видео (mp4 / webp)</th>
+                    <th>Статус</th>
+                  </tr>
+                </thead>
+                <tbody id="batchRows"></tbody>
+              </table>
+            </div>
+            <div class="upload-progress" id="batchProgress" hidden>
+              <div class="upload-progress-bar" id="batchProgressBar"></div>
+            </div>
+            <div class="muted" id="batchHint" style="margin-top:6px;"></div>
           </div>
         </div>
-        <button class="btn btn-primary" id="saveBtn">Добавить</button>
-        <button class="btn" id="cancelBtn" style="display:none; margin-left:8px;">Отмена</button>
+
+        <div id="manualBlock" hidden>
+          <div class="form-group">
+            <label>Номер (заполняется автоматически)</label>
+            <input type="text" id="psalmNum" readonly>
+          </div>
+          <div class="form-group">
+            <label>Название</label>
+            <input type="text" id="psalmName" placeholder="26-0107 — Название псалма">
+          </div>
+          <div class="form-group">
+            <label>Имя файла (без расширения)</label>
+            <input type="text" id="psalmFileName" placeholder="26-0107_Nazvanie_psalma">
+          </div>
+          <div class="form-group">
+            <div class="toggle-row">
+              <label class="toggle">
+                <input type="checkbox" id="psalmHasVideo" checked>
+                <span class="toggle-slider"></span>
+              </label>
+              <span>Есть видео</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="check-label"><input type="checkbox" id="psalmIsNew" checked> ✳ Новая запись</label>
+          </div>
+          <button class="btn btn-primary" id="saveBtn" type="button">Добавить</button>
+        </div>
       </div>
 
       <div class="card">
         <h2>Фильтр по году</h2>
-        <div id="yearButtons" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+        <div id="yearButtons" class="filters"></div>
       </div>
 
       <div class="card">
         <h2>Список псалмов <span id="countLabel"></span></h2>
 
         <div id="deleteYearBox" class="mb-16" style="display:none;">
-          <button class="btn btn-danger" id="deleteYearBtn">
+          <button class="btn btn-danger" id="deleteYearBtn" type="button">
             Удалить все псалмы за выбранный год
           </button>
+        </div>
+
+        <div id="bulkActions" class="mb-16" style="display:none;">
+          <div class="btn-row">
+            <button class="btn btn-danger" id="deleteSelectedBtn" type="button">
+              Удалить выбранные (<span id="selectedCount">0</span>)
+            </button>
+            <button class="btn" id="clearSelectionBtn" type="button">Снять выделение</button>
+          </div>
+        </div>
+
+        <div class="muted" style="margin-bottom:10px;">
+          Записи отсортированы как на сайте: новые сверху. Перетаскивайте строки за ☰ или используйте ↑/↓ — номера пересчитаются.
+          Enter — сохранить, Esc — отменить редактирование.
         </div>
 
         <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
+              <th class="td-check"><input type="checkbox" id="selectAllRows" title="Выбрать все"></th>
+              <th>Порядок</th>
               <th>No</th>
+              <th>✳</th>
               <th>Название</th>
               <th>Файл</th>
               <th>Видео</th>
@@ -71,7 +194,7 @@
             </tr>
           </thead>
           <tbody id="psalmsList">
-            <tr><td colspan="5">Загрузка...</td></tr>
+            <tr><td colspan="8">Загрузка...</td></tr>
           </tbody>
         </table>
         </div>
@@ -81,205 +204,1484 @@
   </div>
 
   <script src="/js/common.js"></script>
+  <script src="/js/upload-utils.js"></script>
   <script>
     fetch('/api/auth/check')
       .then(r => r.json())
       .then(data => { if (!data.loggedIn) window.location.href = '/login.html' })
 
-    document.getElementById('psalmYear').value = new Date().getFullYear()
+    const el = (id) => document.getElementById(id)
+    const NEW_MARK = '✳'
+    const STRICT_FILE_NAME_RE = /^[A-Za-z0-9_\-()]+$/
+    const MANUAL_FILE_NAME_RE = /^[^\/\\:*?"<>|\u0000-\u001f]+$/
+
     let currentYear = null
     let allData = {}
     let editingNum = null
+    const selectedNums = new Set()
+    let formMode = 'upload'
+    let uploadBusy = false
 
-    // Выбор года (делегирование)
-    document.getElementById('yearButtons').addEventListener('click', (e) => {
+    // ---------- Общие помощники ----------
+    function stripNewMark(name) {
+      return String(name == null ? '' : name).trim().replace(/^\s*✳\s*/, '').trim()
+    }
+
+    function isNewName(name) {
+      return /^\s*✳\s*/.test(String(name == null ? '' : name))
+    }
+
+    function formatSize(bytes) {
+      if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' ГБ'
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' МБ'
+      if (bytes >= 1024) return Math.round(bytes / 1024) + ' КБ'
+      return bytes + ' Б'
+    }
+
+    function validYear(year) {
+      const s = String(year || '').trim()
+      if (!/^\d{4}$/.test(s)) return false
+      const n = Number(s)
+      return n >= 2000 && n <= 2100
+    }
+
+    function getUploadYear() {
+      return String(el('psalmYear').value || '').trim()
+    }
+
+    function isValidManualFileName(name) {
+      const s = String(name || '').trim()
+      return !!s && s.length <= 200 && !s.includes('..') && MANUAL_FILE_NAME_RE.test(s)
+    }
+
+    function msgError(text) { return `<div class="msg-error">${escapeHtml(text)}</div>` }
+    function msgWarn(text) { return `<div class="msg-warn">${escapeHtml(text)}</div>` }
+    function msgOk(text) { return `<div class="msg-ok">${escapeHtml(text)}</div>` }
+
+    // ---------- Загрузка данных ----------
+    async function loadData() {
+      try {
+        const res = await fetch('/api/data/psalms')
+        const json = await res.json()
+        allData = json.psalms || {}
+      } catch (e) {
+        allData = {}
+        showAlert('Ошибка загрузки данных', 'error')
+      }
+      renderYearButtons()
+      renderList()
+      updateManualNum()
+      refreshValidationUI()
+    }
+
+    // ---------- Фильтр по году ----------
+    function renderYearButtons() {
+      const years = Object.keys(allData).sort((a, b) => b - a)
+      const box = el('yearButtons')
+
+      if (years.length === 0) {
+        box.innerHTML = '<span class="muted">Нет данных</span>'
+        currentYear = null
+        return
+      }
+
+      if (!currentYear || !allData[currentYear]) currentYear = years[0]
+
+      box.innerHTML = years.map(y => `
+        <button class="btn ${y === currentYear ? 'btn-primary' : ''}"
+          data-year="${escapeHtml(y)}" type="button">${escapeHtml(y)}</button>
+      `).join('')
+    }
+
+    el('yearButtons').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-year]')
       if (btn) selectYear(btn.dataset.year)
     })
 
-    // Автозаполнение номера при смене года
-    document.getElementById('psalmYear').addEventListener('change', () => {
-      if (editingNum) return
-      updateNextNum()
-    })
-
-    async function updateNextNum() {
-      const year = document.getElementById('psalmYear').value.trim()
-      if (year && allData[year]) {
-        const nums = Object.keys(allData[year]).map(Number)
-        const nextNum = nums.length > 0 ? Math.max(...nums) + 1 : 1
-        document.getElementById('psalmNum').value = nextNum
-      } else if (year) {
-        document.getElementById('psalmNum').value = 1
-      }
-    }
-
-    async function loadData() {
-      const res = await fetch('/api/data/psalms')
-      const json = await res.json()
-      allData = json.psalms || {}
-      renderYearButtons()
-      renderList()
-      if (!editingNum) updateNextNum()
-    }
-
-    function renderYearButtons() {
-      const years = Object.keys(allData).sort((a, b) => b - a)
-      const box = document.getElementById('yearButtons')
-
-      if (years.length === 0) {
-        box.innerHTML = '<span class="muted">Нет данных</span>'
-        return
-      }
-
-      if (!currentYear || !allData[currentYear]) {
-        currentYear = years[0]
-      }
-
-      box.innerHTML = years.map(y => `
-        <button class="btn ${y === currentYear ? 'btn-primary' : ''}"
-          data-year="${escapeHtml(y)}">${escapeHtml(y)}</button>
-      `).join('')
-    }
-
     function selectYear(year) {
       currentYear = year
+      editingNum = null
+      selectedNums.clear()
       renderYearButtons()
       renderList()
     }
 
+    function updateSelectionUI() {
+      const visible = new Set(currentYear && allData[currentYear] ? Object.keys(allData[currentYear]) : [])
+      for (const n of Array.from(selectedNums)) {
+        if (!visible.has(n)) selectedNums.delete(n)
+      }
+      const count = selectedNums.size
+      const bulkBox = el('bulkActions')
+      const countEl = el('selectedCount')
+      if (bulkBox) bulkBox.style.display = count > 0 ? '' : 'none'
+      if (countEl) countEl.textContent = String(count)
+
+      const selectAll = el('selectAllRows')
+      if (selectAll) {
+        selectAll.disabled = visible.size === 0
+        selectAll.checked = visible.size > 0 && count === visible.size
+        selectAll.indeterminate = count > 0 && count < visible.size
+      }
+      document.querySelectorAll('#psalmsList input[data-action="select-row"]').forEach(cb => {
+        const tr = cb.closest('tr')
+        const num = tr && tr.dataset.num
+        if (num) cb.checked = selectedNums.has(num)
+      })
+    }
+
+    // ---------- Список псалмов ----------
     function renderList() {
-      const tbody = document.getElementById('psalmsList')
-      const deleteBox = document.getElementById('deleteYearBox')
+      const tbody = el('psalmsList')
+      const deleteBox = el('deleteYearBox')
 
       if (!currentYear || !allData[currentYear]) {
-        tbody.innerHTML = '<tr><td colspan="5">Нет данных</td></tr>'
-        document.getElementById('countLabel').textContent = ''
+        tbody.innerHTML = '<tr><td colspan="8">Нет данных</td></tr>'
+        el('countLabel').textContent = ''
         deleteBox.style.display = 'none'
+        updateSelectionUI()
         return
       }
 
       const entries = Object.entries(allData[currentYear])
         .sort((a, b) => Number(b[0]) - Number(a[0]))
 
-      document.getElementById('countLabel').textContent = `(${entries.length})`
+      el('countLabel').textContent = `(${entries.length})`
       deleteBox.style.display = entries.length > 0 ? '' : 'none'
 
       if (entries.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5">Псалмов нет</td></tr>'
+        tbody.innerHTML = '<tr><td colspan="8">Псалмов нет</td></tr>'
+        updateSelectionUI()
         return
       }
 
-      tbody.innerHTML = entries.map(([num, item]) => `
-        <tr>
+      tbody.innerHTML = entries.map(([num, item]) => {
+        if (editingNum === num) return renderEditRow(num, item)
+        const isNew = isNewName(item.name)
+        return `
+        <tr data-num="${escapeHtml(num)}"${selectedNums.has(num) ? ' class="row-selected"' : ''}>
+          <td class="td-check" data-label="Выбор">
+            <input type="checkbox" data-action="select-row"${selectedNums.has(num) ? ' checked' : ''} title="Выбрать запись">
+          </td>
+          <td class="td-drag" data-label="Порядок">
+            <span class="drag-handle" draggable="true" title="Перетащить">☰</span>
+            <button class="btn btn-sm btn-icon" type="button" data-action="move-up" title="Выше">↑</button>
+            <button class="btn btn-sm btn-icon" type="button" data-action="move-down" title="Ниже">↓</button>
+          </td>
           <td data-label="No">${escapeHtml(num)}</td>
+          <td data-label="✳">
+            <input type="checkbox" data-action="toggle-new"${isNew ? ' checked' : ''} title="Новая запись">
+          </td>
           <td data-label="Название">${escapeHtml(item.name)}</td>
           <td class="td-muted" data-label="Файл">${escapeHtml(item.fileName)}</td>
           <td data-label="Видео">${item.hasVideo ? '✅' : '—'}</td>
           <td class="td-actions">
-            <button class="btn btn-primary btn-sm"
-              onclick="editPsalm('${escapeHtml(num)}')">Изменить</button>
-            <button class="btn btn-danger btn-sm"
-              onclick="deletePsalm('${escapeHtml(num)}')">Удалить</button>
+            <button class="btn btn-primary btn-sm" type="button" data-action="edit">Изменить</button>
+            <button class="btn btn-danger btn-sm" type="button" data-action="delete">Удалить</button>
           </td>
-        </tr>
-      `).join('')
+        </tr>`
+      }).join('')
+      updateSelectionUI()
     }
 
-    loadData()
-
-    function editPsalm(num) {
-      const item = allData[currentYear][num]
-      editingNum = num
-      document.getElementById('formTitle').textContent = 'Редактировать псалом'
-      document.getElementById('saveBtn').textContent = 'Сохранить'
-      document.getElementById('cancelBtn').style.display = ''
-      document.getElementById('psalmYear').value = currentYear
-      document.getElementById('psalmNum').value = num
-      document.getElementById('psalmName').value = item.name
-      document.getElementById('psalmFileName').value = item.fileName
-      document.getElementById('psalmHasVideo').checked = item.hasVideo
-      document.getElementById('formCard').scrollIntoView({ behavior: 'smooth' })
+    function renderEditRow(num, item) {
+      const isNew = isNewName(item.name)
+      return `
+        <tr data-num="${escapeHtml(num)}" class="row-editing${selectedNums.has(num) ? ' row-selected' : ''}">
+          <td class="td-check" data-label="Выбор">
+            <input type="checkbox" data-action="select-row"${selectedNums.has(num) ? ' checked' : ''} title="Выбрать запись">
+          </td>
+          <td class="td-drag" data-label="Порядок"><span class="muted">—</span></td>
+          <td data-label="No">${escapeHtml(num)}</td>
+          <td data-label="✳">
+            <input type="checkbox" data-field="isNew"${isNew ? ' checked' : ''}>
+          </td>
+          <td data-label="Название">
+            <input class="inline-edit" data-field="name" type="text" value="${escapeHtml(stripNewMark(item.name))}">
+          </td>
+          <td data-label="Файл">
+            <input class="inline-edit" data-field="fileName" type="text" value="${escapeHtml(item.fileName)}">
+          </td>
+          <td data-label="Видео">
+            <label class="toggle">
+              <input type="checkbox" data-field="hasVideo"${item.hasVideo ? ' checked' : ''}>
+              <span class="toggle-slider"></span>
+            </label>
+          </td>
+          <td class="td-actions">
+            <button class="btn btn-success btn-sm" type="button" data-action="save">Сохранить</button>
+            <button class="btn btn-sm" type="button" data-action="cancel">Отмена</button>
+          </td>
+        </tr>`
     }
 
-    document.getElementById('cancelBtn').addEventListener('click', () => resetForm())
+    // ---------- События списка ----------
+    el('psalmsList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]')
+      if (!btn) return
+      const tr = btn.closest('tr')
+      const num = tr && tr.dataset.num
+      if (!num) return
+      const action = btn.dataset.action
+      if (action === 'edit') startEdit(num)
+      else if (action === 'cancel') cancelEdit()
+      else if (action === 'save') saveEdit(tr, num, btn)
+      else if (action === 'delete') deletePsalm(num)
+      else if (action === 'move-up') moveRow(num, -1)
+      else if (action === 'move-down') moveRow(num, 1)
+    })
 
-    function resetForm() {
-      editingNum = null
-      document.getElementById('formTitle').textContent = 'Добавить псалом'
-      document.getElementById('saveBtn').textContent = 'Добавить'
-      document.getElementById('cancelBtn').style.display = 'none'
-      document.getElementById('psalmName').value = ''
-      document.getElementById('psalmFileName').value = ''
-      document.getElementById('psalmHasVideo').checked = true
-      updateNextNum()
-    }
+    el('selectAllRows').addEventListener('change', () => {
+      const allNums = currentYear && allData[currentYear] ? Object.keys(allData[currentYear]) : []
+      if (el('selectAllRows').checked) allNums.forEach(n => selectedNums.add(n))
+      else selectedNums.clear()
+      updateSelectionUI()
+    })
 
-    document.getElementById('saveBtn').addEventListener('click', async () => {
-      const year = document.getElementById('psalmYear').value.trim()
-      const num = document.getElementById('psalmNum').value.trim()
-      const name = document.getElementById('psalmName').value.trim()
-      const fileName = document.getElementById('psalmFileName').value.trim()
-      const hasVideo = document.getElementById('psalmHasVideo').checked
+    el('clearSelectionBtn').addEventListener('click', () => {
+      selectedNums.clear()
+      updateSelectionUI()
+    })
 
-      if (!year || !num || !name || !fileName) {
-        return showAlert('Заполните все поля', 'error')
-      }
-
-      let res
-      if (editingNum) {
-        if (num !== editingNum || year !== currentYear) {
-          // Номер или год изменился — удаляем старую запись
-          await fetch(`/api/data/psalms/${currentYear}/${editingNum}`, { method: 'DELETE' })
+    el('psalmsList').addEventListener('change', async (e) => {
+      const selectCb = e.target.closest('input[data-action="select-row"]')
+      if (selectCb) {
+        const tr = selectCb.closest('tr')
+        const num = tr && tr.dataset.num
+        if (num) {
+          if (selectCb.checked) selectedNums.add(num)
+          else selectedNums.delete(num)
+          tr.classList.toggle('row-selected', selectCb.checked)
+          updateSelectionUI()
         }
-        res = await fetch(`/api/data/psalms/${year}/${num}`, {
+        return
+      }
+      const input = e.target.closest('input[data-action="toggle-new"]')
+      if (!input) return
+      const tr = input.closest('tr')
+      const num = tr && tr.dataset.num
+      if (!num) return
+      const year = currentYear
+      input.disabled = true
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(year)}/${encodeURIComponent(num)}/new`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isNew: input.checked })
+        })
+        const data = await res.json()
+        if (data.success) {
+          if (allData[year] && allData[year][num]) allData[year][num].name = data.name
+          showAlert(data.isNew ? 'Отмечено как новая запись' : 'Метка ✳ снята', 'success')
+          renderList()
+        } else {
+          input.checked = !input.checked
+          showAlert(data.error || 'Ошибка сохранения', 'error')
+        }
+      } catch (err) {
+        input.checked = !input.checked
+        showAlert('Ошибка сохранения', 'error')
+      } finally {
+        input.disabled = false
+      }
+    })
+
+    el('psalmsList').addEventListener('keydown', (e) => {
+      if (!editingNum) return
+      const tr = e.target.closest('tr')
+      if (!tr || tr.dataset.num !== editingNum) return
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+        e.preventDefault()
+        saveEdit(tr, editingNum, tr.querySelector('button[data-action="save"]'))
+      } else if (e.key === 'Escape') {
+        cancelEdit()
+      }
+    })
+
+    function startEdit(num) {
+      editingNum = num
+      renderList()
+      const input = document.querySelector('#psalmsList .inline-edit')
+      if (input) input.focus()
+    }
+
+    function cancelEdit() {
+      editingNum = null
+      renderList()
+    }
+
+    async function saveEdit(tr, num, btn) {
+      const name = stripNewMark(tr.querySelector('[data-field="name"]').value)
+      const fileName = tr.querySelector('[data-field="fileName"]').value.trim()
+      const hasVideo = tr.querySelector('[data-field="hasVideo"]').checked
+      const isNew = tr.querySelector('[data-field="isNew"]').checked
+
+      if (!name || !fileName) return showAlert('Заполните все поля', 'error')
+      if (!isValidManualFileName(fileName)) return showAlert('Недопустимое имя файла', 'error')
+
+      if (btn) btn.disabled = true
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(currentYear)}/${encodeURIComponent(num)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, fileName, hasVideo })
+          body: JSON.stringify({ name, fileName, hasVideo, isNew })
         })
-      } else {
-        res = await fetch('/api/data/psalms', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ year, name, fileName, hasVideo })
-        })
+        let data = {}
+        try { data = await res.json() } catch (e) {}
+        if (data.success) {
+          editingNum = null
+          showAlert('Псалом обновлён', 'success')
+          loadData()
+        } else {
+          showAlert(data.error || 'Ошибка сохранения', 'error')
+          if (btn) btn.disabled = false
+        }
+      } catch (e) {
+        showAlert('Ошибка сохранения', 'error')
+        if (btn) btn.disabled = false
       }
+    }
 
-      const data = await res.json()
-      if (data.success) {
-        showAlert(editingNum ? 'Псалом обновлён' : `Псалом добавлен под номером ${data.num}`, 'success')
-        if (year !== currentYear) currentYear = year
-        resetForm()
-        loadData()
+    // ---------- Перетаскивание / порядок ----------
+    let draggedRow = null
+    let dragOriginalOrder = null
+    let orderSaving = false
+
+    function getOrderFromDom() {
+      return Array.from(el('psalmsList').querySelectorAll('tr[data-num]')).map(tr => tr.dataset.num)
+    }
+
+    el('psalmsList').addEventListener('dragstart', (e) => {
+      const handle = e.target.closest('.drag-handle')
+      if (!handle || editingNum || orderSaving) {
+        e.preventDefault()
+        return
+      }
+      draggedRow = handle.closest('tr[data-num]')
+      if (!draggedRow) return
+      dragOriginalOrder = getOrderFromDom()
+      e.dataTransfer.effectAllowed = 'move'
+      try { e.dataTransfer.setData('text/plain', draggedRow.dataset.num) } catch (err) {}
+      setTimeout(() => {
+        if (draggedRow) draggedRow.classList.add('row-dragging')
+      }, 0)
+    })
+
+    el('psalmsList').addEventListener('dragover', (e) => {
+      if (!draggedRow) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+      const target = e.target.closest('tr[data-num]')
+      if (!target || target === draggedRow) return
+      const rect = target.getBoundingClientRect()
+      if (e.clientY < rect.top + rect.height / 2) {
+        el('psalmsList').insertBefore(draggedRow, target)
       } else {
-        showAlert(data.error || 'Ошибка сохранения', 'error')
+        el('psalmsList').insertBefore(draggedRow, target.nextSibling)
       }
     })
 
-    async function deletePsalm(num) {
-      if (!(await confirmDialog(`Удалить псалом №${num}?`))) return
-      const res = await fetch(`/api/data/psalms/${currentYear}/${num}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (data.success) {
-        showAlert('Псалом удалён', 'success')
-        loadData()
+    el('psalmsList').addEventListener('drop', (e) => {
+      if (draggedRow) e.preventDefault()
+    })
+
+    document.addEventListener('dragend', () => {
+      if (!draggedRow) return
+      const row = draggedRow
+      row.classList.remove('row-dragging')
+      draggedRow = null
+      const order = getOrderFromDom()
+      const orig = dragOriginalOrder
+      dragOriginalOrder = null
+      if (orig && order.join(',') !== orig.join(',')) {
+        saveOrder(order)
       } else {
+        renderList()
+      }
+    })
+
+    function moveRow(num, direction) {
+      if (editingNum || orderSaving) return
+      const entries = Object.entries(allData[currentYear] || {})
+        .sort((a, b) => Number(b[0]) - Number(a[0]))
+      const order = entries.map(([n]) => String(n))
+      const idx = order.indexOf(String(num))
+      const target = idx + direction
+      if (idx < 0 || target < 0 || target >= order.length) return
+      ;[order[idx], order[target]] = [order[target], order[idx]]
+      saveOrder(order)
+    }
+
+    async function saveOrder(order) {
+      orderSaving = true
+      const year = currentYear
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(year)}/order`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ order })
+        })
+        let data = {}
+        try { data = await res.json() } catch (e) {}
+        if (data.success) {
+          await loadData()
+          showAlert('Порядок сохранён', 'success')
+        } else {
+          showAlert(data.error || 'Ошибка сохранения порядка', 'error')
+          renderList()
+        }
+      } catch (e) {
+        showAlert('Ошибка сохранения порядка', 'error')
+        renderList()
+      } finally {
+        orderSaving = false
+      }
+    }
+
+    // ---------- Модальные окна удаления ----------
+    function pickDeleteMode(title, files, plural = false) {
+      const existing = (files || []).filter(f => f.exists)
+      return new Promise(resolve => {
+        const overlay = document.createElement('div')
+        overlay.className = 'modal-overlay'
+        const listHtml = existing.length
+          ? `<ul class="delete-files">${existing.map(f => `
+              <li><span class="badge">${escapeHtml(String(f.type).toUpperCase())}</span> <code>${escapeHtml(f.path || '')}</code></li>
+            `).join('')}</ul>`
+          : `<p class="muted">Файлов на сервере нет — ${plural ? 'будут удалены только записи' : 'будет удалена только запись'}.</p>`
+        overlay.innerHTML = `
+          <div class="modal modal-wide" role="dialog" aria-modal="true">
+            <h3>${escapeHtml(title)}</h3>
+            <p>${existing.length ? 'Будут удалены файлы с сайта:' : ''}</p>
+            ${listHtml}
+            <div class="modal-actions">
+              <button class="btn" data-act="cancel" type="button">Отмена</button>
+              <button class="btn btn-danger" data-act="record" type="button">${plural ? 'Удалить только записи' : 'Удалить только запись'}</button>
+              ${existing.length ? `<button class="btn btn-danger" data-act="files" type="button">${plural ? 'Удалить записи и файлы' : 'Удалить запись и файлы'}</button>` : ''}
+            </div>
+          </div>`
+
+        const done = (result) => {
+          overlay.remove()
+          document.removeEventListener('keydown', onKey)
+          resolve(result)
+        }
+        const onKey = (e) => { if (e.key === 'Escape') done(null) }
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) done(null)
+          const btn = e.target.closest('button[data-act]')
+          if (btn) done(btn.dataset.act === 'cancel' ? null : btn.dataset.act)
+        })
+        document.addEventListener('keydown', onKey)
+        document.body.appendChild(overlay)
+        const first = overlay.querySelector('button[data-act="record"]')
+        if (first) first.focus()
+      })
+    }
+
+    function pickDeleteYear(year, fileCount) {
+      return new Promise(resolve => {
+        const overlay = document.createElement('div')
+        overlay.className = 'modal-overlay'
+        overlay.innerHTML = `
+          <div class="modal" role="dialog" aria-modal="true">
+            <h3>Удалить все псалмы за ${escapeHtml(year)} год?</h3>
+            <p>Будут удалены все записи этого года. Действие нельзя отменить.</p>
+            ${fileCount > 0 ? `
+              <label class="check-label" style="margin-bottom:14px;">
+                <input type="checkbox" id="delYearFiles"> Удалить также файлы с сайта (найдено: ${fileCount})
+              </label>` : '<p class="muted">Файлов на сервере нет.</p>'}
+            <div class="modal-actions">
+              <button class="btn" data-act="cancel" type="button">Отмена</button>
+              <button class="btn btn-danger" data-act="ok" type="button">Удалить</button>
+            </div>
+          </div>`
+
+        const done = (result) => {
+          overlay.remove()
+          document.removeEventListener('keydown', onKey)
+          resolve(result)
+        }
+        const onKey = (e) => { if (e.key === 'Escape') done(null) }
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) done(null)
+          const btn = e.target.closest('button[data-act]')
+          if (!btn) return
+          if (btn.dataset.act === 'cancel') done(null)
+          else {
+            const cb = overlay.querySelector('#delYearFiles')
+            done({ deleteFiles: !!(cb && cb.checked) })
+          }
+        })
+        document.addEventListener('keydown', onKey)
+        document.body.appendChild(overlay)
+        overlay.querySelector('button[data-act="ok"]').focus()
+      })
+    }
+
+    async function deletePsalm(num) {
+      const year = currentYear
+      let filesData = { files: [] }
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(year)}/${encodeURIComponent(num)}/files`)
+        filesData = await res.json()
+      } catch (e) {}
+      const choice = await pickDeleteMode(`Удалить псалом №${num}?`, filesData.files || [])
+      if (!choice) return
+      const deleteFiles = choice === 'files'
+      const url = `/api/data/psalms/${encodeURIComponent(year)}/${encodeURIComponent(num)}` + (deleteFiles ? '?deleteFiles=1' : '')
+      try {
+        const res = await fetch(url, { method: 'DELETE' })
+        const data = await res.json()
+        if (data.success) {
+          if (editingNum === num) editingNum = null
+          selectedNums.delete(String(num))
+          const removed = (data.removedFiles || []).length
+          showAlert(deleteFiles ? `Псалом удалён, файлов удалено: ${removed}` : 'Псалом удалён', 'success')
+          loadData()
+        } else {
+          showAlert(data.error || 'Ошибка удаления', 'error')
+        }
+      } catch (e) {
         showAlert('Ошибка удаления', 'error')
       }
     }
 
-    document.getElementById('deleteYearBtn').addEventListener('click', async () => {
-      if (!(await confirmDialog(`Удалить ВСЕ псалмы за ${currentYear} год?`))) return
-      const res = await fetch(`/api/data/psalms/${currentYear}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (data.success) {
-        showAlert(`Все псалмы за ${currentYear} год удалены`, 'success')
-        currentYear = null
-        loadData()
-      } else {
+    el('deleteSelectedBtn').addEventListener('click', async () => {
+      const year = currentYear
+      if (!year) return
+      const nums = Array.from(selectedNums)
+        .filter(n => allData[year] && allData[year][n])
+        .sort((a, b) => Number(a) - Number(b))
+      if (!nums.length) return
+
+      let files = []
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(year)}/files`)
+        const data = await res.json()
+        const selected = new Set(nums)
+        files = (data.files || [])
+          .filter(f => selected.has(String(f.num)))
+          .map(f => ({ ...f, exists: true }))
+      } catch (e) {}
+
+      const choice = await pickDeleteMode(`Удалить выбранные псалмы (${nums.length})?`, files, true)
+      if (!choice) return
+      const deleteFiles = choice === 'files'
+
+      let deleted = 0
+      let removedFiles = 0
+      let failed = 0
+      for (const num of nums) {
+        try {
+          const url = `/api/data/psalms/${encodeURIComponent(year)}/${encodeURIComponent(num)}` +
+            (deleteFiles ? '?deleteFiles=1' : '')
+          const res = await fetch(url, { method: 'DELETE' })
+          let data = {}
+          try { data = await res.json() } catch (e) {}
+          if (res.ok && data.success) {
+            deleted++
+            removedFiles += (data.removedFiles || []).length
+            selectedNums.delete(String(num))
+            if (editingNum === String(num)) editingNum = null
+          } else {
+            failed++
+          }
+        } catch (e) {
+          failed++
+        }
+      }
+      selectedNums.clear()
+      let message = `Удалено записей: ${deleted}`
+      if (deleteFiles) message += `, файлов: ${removedFiles}`
+      if (failed) message += `, ошибок: ${failed}`
+      showAlert(message, failed ? 'error' : 'success')
+      loadData()
+    })
+
+    el('deleteYearBtn').addEventListener('click', async () => {
+      const year = currentYear
+      if (!year) return
+      let fileCount = 0
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(year)}/files`)
+        const data = await res.json()
+        fileCount = (data.files || []).length
+      } catch (e) {}
+      const choice = await pickDeleteYear(year, fileCount)
+      if (!choice) return
+      try {
+        const res = await fetch(`/api/data/psalms/${encodeURIComponent(year)}` + (choice.deleteFiles ? '?deleteFiles=1' : ''), { method: 'DELETE' })
+        const data = await res.json()
+        if (data.success) {
+          const removed = (data.removedFiles || []).length
+          showAlert(choice.deleteFiles ? `Все псалмы за ${year} год удалены, файлов удалено: ${removed}` : `Все псалмы за ${year} год удалены`, 'success')
+          currentYear = null
+          selectedNums.clear()
+          loadData()
+        } else {
+          showAlert(data.error || 'Ошибка удаления', 'error')
+        }
+      } catch (e) {
         showAlert('Ошибка удаления', 'error')
       }
     })
+
+    // ---------- Ручной режим ----------
+    function updateModeVisibility() {
+      const isUpload = formMode === 'upload'
+      el('uploadBlock').hidden = !isUpload
+      el('manualBlock').hidden = isUpload
+      el('formTitle').textContent = isUpload ? 'Добавить псалом' : 'Добавить псалом вручную'
+      el('modeToggleBtn').textContent = isUpload ? 'Заполнить вручную (файлы на сервере)' : 'Вернуться к загрузке файлов'
+    }
+
+    el('modeToggleBtn').addEventListener('click', () => {
+      if (uploadBusy) return
+      formMode = formMode === 'upload' ? 'manual' : 'upload'
+      updateModeVisibility()
+      updateManualNum()
+      if (formMode === 'upload') refreshValidationUI()
+    })
+
+    function updateManualNum() {
+      const year = getUploadYear()
+      const yearData = (validYear(year) && allData[year]) ? allData[year] : {}
+      const nums = Object.keys(yearData).map(Number).filter(Number.isFinite)
+      el('psalmNum').value = nums.length > 0 ? Math.max(...nums) + 1 : 1
+    }
+
+    el('saveBtn').addEventListener('click', async () => {
+      if (uploadBusy) return
+      const year = getUploadYear()
+      const name = stripNewMark(el('psalmName').value)
+      const fileName = el('psalmFileName').value.trim()
+      const hasVideo = el('psalmHasVideo').checked
+      const isNew = el('psalmIsNew').checked
+
+      if (!validYear(year)) return showAlert('Укажите корректный год', 'error')
+      if (!name || !fileName) return showAlert('Заполните все поля', 'error')
+      if (!isValidManualFileName(fileName)) return showAlert('Недопустимое имя файла', 'error')
+
+      const btn = el('saveBtn')
+      btn.disabled = true
+      try {
+        const res = await fetch('/api/data/psalms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ year, name, fileName, hasVideo, isNew })
+        })
+        let data = {}
+        try { data = await res.json() } catch (e) {}
+        if (data.success) {
+          showAlert(`Псалом добавлен под номером ${data.num}`, 'success')
+          el('psalmName').value = ''
+          el('psalmFileName').value = ''
+          el('psalmHasVideo').checked = true
+          el('psalmIsNew').checked = true
+          updateManualNum()
+          loadData()
+        } else {
+          showAlert(data.error || 'Ошибка сохранения', 'error')
+        }
+      } catch (e) {
+        showAlert('Ошибка сохранения', 'error')
+      } finally {
+        btn.disabled = false
+      }
+    })
+
+    // ---------- Загрузка файлов: состояние ----------
+    const zoneFiles = { mp3: [], mp4: [], webp: [] }
+    let rows = []
+    let fileSeq = 1
+    let rowErrors = {}
+
+    function baseName(name) {
+      return String(name || '').replace(/\.[^.]+$/, '').toLowerCase()
+    }
+
+    function getSingleRow() {
+      if (zoneFiles.mp3.length !== 1) return null
+      return rows.find(r => r.mp3Id === zoneFiles.mp3[0].id) || null
+    }
+
+    function addRowForMp3(entry) {
+      const row = {
+        id: entry.id,
+        mp3Id: entry.id,
+        name: '',
+        fileName: '',
+        isNew: true,
+        nameTouched: false,
+        fileNameTouched: false,
+        mp4Id: null,
+        mp4Manual: false,
+        webpId: null,
+        webpManual: false,
+        status: 'pending',
+        message: '',
+        progress: 0,
+        note: ''
+      }
+      rows.push(row)
+      parseMp3ForRow(row, entry.file)
+    }
+
+    async function parseMp3ForRow(row, file) {
+      let tags = { title: '', artist: '' }
+      try { tags = await UploadUtils.parseMp3Tags(file) } catch (e) {}
+      if (!rows.includes(row)) return
+      const name = UploadUtils.generatePsalmName(file.name, tags)
+      const fileName = UploadUtils.generateFileName(file.name, tags)
+      if (!row.nameTouched) row.name = name
+      if (!row.fileNameTouched) row.fileName = fileName
+      row.note = tags.title ? '' : 'В mp3 нет тега Title — название взято из имени файла'
+      syncRowInputs(row)
+      refreshValidationUI()
+    }
+
+    function syncRowInputs(row) {
+      if (zoneFiles.mp3.length === 1 && rows[0] === row) {
+        const nameEl = el('upName')
+        const fnEl = el('upFileName')
+        if (nameEl && !row.nameTouched && document.activeElement !== nameEl) nameEl.value = row.name
+        if (fnEl && !row.fileNameTouched && document.activeElement !== fnEl) fnEl.value = row.fileName
+      }
+      const tr = document.querySelector('#batchRows tr[data-row-id="' + row.id + '"]')
+      if (tr) {
+        const nameEl = tr.querySelector('[data-field="name"]')
+        const fnEl = tr.querySelector('[data-field="fileName"]')
+        if (nameEl && !row.nameTouched && document.activeElement !== nameEl) nameEl.value = row.name
+        if (fnEl && !row.fileNameTouched && document.activeElement !== fnEl) fnEl.value = row.fileName
+      }
+    }
+
+    function addZoneFiles(zone, fileList) {
+      if (uploadBusy) return
+      const files = Array.from(fileList || [])
+      if (!files.length) return
+      const re = new RegExp('\\.' + zone + '$', 'i')
+      let added = 0
+      for (const file of files) {
+        if (!re.test(file.name)) {
+          showAlert(`Файл "${file.name}" не является .${zone}`, 'error')
+          continue
+        }
+        const dup = zoneFiles[zone].some(f =>
+          f.file.name === file.name && f.file.size === file.size && f.file.lastModified === file.lastModified
+        )
+        if (dup) continue
+        const entry = { id: 'f' + (fileSeq++), file }
+        zoneFiles[zone].push(entry)
+        added++
+        if (zone === 'mp3') addRowForMp3(entry)
+      }
+      if (!added) return
+      renderUploadUI()
+    }
+
+    function removeZoneFile(zone, id) {
+      if (uploadBusy) return
+      zoneFiles[zone] = zoneFiles[zone].filter(f => f.id !== id)
+      if (zone === 'mp3') rows = rows.filter(r => r.mp3Id !== id)
+      renderUploadUI()
+    }
+
+    function reconcileAttachments() {
+      const mp4Map = new Map(zoneFiles.mp4.map(f => [f.id, f]))
+      const webpMap = new Map(zoneFiles.webp.map(f => [f.id, f]))
+
+      for (const row of rows) {
+        if (row.mp4Manual && !(row.mp4Id && mp4Map.has(row.mp4Id))) {
+          row.mp4Manual = false
+          row.mp4Id = null
+        }
+        if (row.webpManual && !(row.webpId && webpMap.has(row.webpId))) {
+          row.webpManual = false
+          row.webpId = null
+        }
+      }
+
+      const usedMp4 = new Set()
+      const usedWebp = new Set()
+      for (const row of rows) {
+        if (row.mp4Manual && row.mp4Id) usedMp4.add(row.mp4Id)
+        if (row.webpManual && row.webpId) usedWebp.add(row.webpId)
+      }
+
+      for (const row of rows) {
+        if (row.mp4Manual) continue
+        row.mp4Id = null
+        const mp3 = zoneFiles.mp3.find(f => f.id === row.mp3Id)
+        if (!mp3) continue
+        const b = baseName(mp3.file.name)
+        const cand = zoneFiles.mp4.find(f => !usedMp4.has(f.id) && baseName(f.file.name) === b)
+        if (cand) {
+          row.mp4Id = cand.id
+          usedMp4.add(cand.id)
+        }
+      }
+
+      for (const row of rows) {
+        if (row.webpManual) continue
+        row.webpId = null
+        const mp3 = zoneFiles.mp3.find(f => f.id === row.mp3Id)
+        if (!mp3) continue
+        const mp4 = row.mp4Id ? mp4Map.get(row.mp4Id) : null
+        const targetBase = mp4 ? baseName(mp4.file.name) : baseName(mp3.file.name)
+        const cand = zoneFiles.webp.find(f => !usedWebp.has(f.id) && baseName(f.file.name) === targetBase)
+        if (cand) {
+          row.webpId = cand.id
+          usedWebp.add(cand.id)
+        }
+      }
+    }
+
+    function clearAllUpload() {
+      zoneFiles.mp3 = []
+      zoneFiles.mp4 = []
+      zoneFiles.webp = []
+      rows = []
+      el('batchHint').textContent = ''
+      el('singleHint').textContent = ''
+      el('batchProgress').hidden = true
+      el('batchProgressBar').style.width = '0%'
+      el('singleProgress').hidden = true
+      el('singleProgressBar').style.width = '0%'
+      renderUploadUI()
+    }
+
+    function setUploadBusy(busy) {
+      uploadBusy = busy
+      applyBusyState()
+      if (!busy) refreshValidationUI()
+      else {
+        el('singleSubmitBtn').disabled = true
+        el('batchSubmitBtn').disabled = true
+      }
+    }
+
+    function applyBusyState() {
+      const root = el('uploadBlock')
+      root.querySelectorAll('input, select, button').forEach(node => {
+        if (node.id === 'singleSubmitBtn' || node.id === 'batchSubmitBtn') return
+        node.disabled = uploadBusy
+      })
+    }
+
+    function renderZoneFiles() {
+      const zones = [['mp3', 'Mp3'], ['mp4', 'Mp4'], ['webp', 'Webp']]
+      const placeholders = {
+        mp3: 'Перетащите mp3 или нажмите для выбора (можно несколько)',
+        mp4: 'Перетащите mp4 или нажмите для выбора (если есть видео)',
+        webp: 'Перетащите webp или нажмите для выбора (обязательно для mp4)'
+      }
+      for (const [zone, cap] of zones) {
+        const entries = zoneFiles[zone]
+        const countEl = el('count' + cap)
+        if (countEl) countEl.textContent = entries.length ? `(${entries.length})` : ''
+        const dz = el('drop' + cap)
+        const txt = el('drop' + cap + 'Text')
+        dz.classList.toggle('has-file', entries.length > 0)
+        if (txt) {
+          txt.textContent = entries.length
+            ? `Добавить ещё .${zone} (уже ${entries.length})`
+            : placeholders[zone]
+        }
+        const list = el('list' + cap)
+        list.innerHTML = entries.map(e => `
+          <div class="zone-file">
+            <span title="${escapeHtml(e.file.name)}">${escapeHtml(e.file.name)} <span class="muted">· ${formatSize(e.file.size)}</span></span>
+            <button type="button" data-remove-zone="${zone}" data-remove-id="${escapeHtml(e.id)}" title="Убрать файл">×</button>
+          </div>`).join('')
+      }
+    }
+
+    function renderFileOptions(zone, row) {
+      const current = row[zone + 'Id']
+      const usedByOther = new Set(rows.filter(r => r !== row && r[zone + 'Id']).map(r => r[zone + 'Id']))
+      let opts = '<option value="">— нет —</option>'
+      for (const f of zoneFiles[zone]) {
+        if (usedByOther.has(f.id) && f.id !== current) continue
+        opts += `<option value="${escapeHtml(f.id)}"${f.id === current ? ' selected' : ''}>${escapeHtml(f.file.name)}</option>`
+      }
+      return opts
+    }
+
+    function renderRowState(row) {
+      if (row.status === 'uploading') return `<span class="muted">Загрузка... ${row.progress || 0}%</span>`
+      if (row.status === 'done') return `<span class="msg-ok">${escapeHtml(row.message || 'Готово')}</span>`
+      if (row.status === 'error') return '<span class="msg-error">Ошибка</span>'
+      return '<span class="muted">Ожидает</span>'
+    }
+
+    function renderBatchTable() {
+      const tbody = el('batchRows')
+      if (zoneFiles.mp3.length <= 1) {
+        tbody.innerHTML = ''
+        updateBatchSummary()
+        return
+      }
+      const disabledAttr = uploadBusy ? ' disabled' : ''
+      tbody.innerHTML = rows.map(row => {
+        const mp3 = zoneFiles.mp3.find(f => f.id === row.mp3Id)
+        const mp3Name = mp3 ? mp3.file.name : ''
+        return `
+          <tr data-row-id="${escapeHtml(row.id)}"${row.status === 'error' ? ' class="row-error"' : ''}>
+            <td data-label="✳">
+              <input type="checkbox" data-field="isNew"${row.isNew ? ' checked' : ''}${disabledAttr} title="Новая запись">
+            </td>
+            <td class="td-muted batch-mp3-cell" data-label="mp3" title="${escapeHtml(mp3Name)}">${escapeHtml(mp3Name)}</td>
+            <td data-label="Название">
+              <input class="inline-edit" data-field="name" type="text" value="${escapeHtml(row.name)}"${disabledAttr}>
+            </td>
+            <td data-label="Имя файла">
+              <input class="inline-edit" data-field="fileName" type="text" value="${escapeHtml(row.fileName)}"${disabledAttr}>
+            </td>
+            <td data-label="Видео">
+              <div class="batch-attach">
+                <label class="attach-line">mp4
+                  <select class="inline-edit inline-edit-sm" data-field="mp4"${disabledAttr}>${renderFileOptions('mp4', row)}</select>
+                </label>
+                <label class="attach-line">webp
+                  <select class="inline-edit inline-edit-sm" data-field="webp"${disabledAttr}>${renderFileOptions('webp', row)}</select>
+                </label>
+              </div>
+            </td>
+            <td data-label="Статус">
+              <div data-role="state">${renderRowState(row)}</div>
+              <div class="row-messages" data-role="row-messages"></div>
+            </td>
+          </tr>`
+      }).join('')
+    }
+
+    function updateBatchSummary() {
+      const summary = el('batchSummary')
+      if (!summary) return
+      if (zoneFiles.mp3.length <= 1) {
+        summary.textContent = ''
+        return
+      }
+      summary.textContent = `Комплектов: ${rows.length} · mp3: ${zoneFiles.mp3.length} · mp4: ${zoneFiles.mp4.length} · webp: ${zoneFiles.webp.length}`
+    }
+
+    function updateSinglePreview() {
+      const box = el('singlePaths')
+      if (!box) return
+      const row = getSingleRow()
+      if (!row) {
+        box.innerHTML = ''
+        return
+      }
+      const year = getUploadYear()
+      const fn = row.fileName.trim()
+      const yearOk = validYear(year)
+      const fnOk = !!fn
+      const p = (ext) => (yearOk && fnOk)
+        ? `<code>files/${ext === 'mp3' ? 'mp3' : 'video'}/songs/${escapeHtml(year)}/${ext === 'webp' ? 'poster-psalms/' : ''}${escapeHtml(fn)}.${ext}</code>`
+        : '<span class="muted">—</span>'
+      const hasMp4 = !!row.mp4Id
+      box.innerHTML = `
+        <div class="manual-info-title">Файлы будут сохранены:</div>
+        <ul class="manual-info-paths">
+          <li>mp3: ${p('mp3')}</li>
+          <li>mp4: ${hasMp4 ? p('mp4') : '<span class="muted">не загружается</span>'}</li>
+          <li>webp: ${hasMp4 ? p('webp') : '<span class="muted">не загружается</span>'}</li>
+        </ul>`
+    }
+
+    // ---------- Валидация ----------
+    function validateUploadRows() {
+      const year = getUploadYear()
+      const res = {
+        rows: {},
+        errors: 0,
+        warnings: 0,
+        yearErr: '',
+        globalErrors: [],
+        globalWarns: [],
+        valid: false
+      }
+      if (!validYear(year)) res.yearErr = 'Укажите корректный год (2000–2100)'
+
+      const existingFileNames = new Set()
+      if (validYear(year) && allData[year]) {
+        Object.values(allData[year]).forEach(item => {
+          if (item && item.fileName) existingFileNames.add(item.fileName)
+        })
+      }
+
+      const seen = new Set()
+      for (const row of rows) {
+        if (row.status === 'done') {
+          res.rows[row.id] = { errs: [], warns: [] }
+          continue
+        }
+        const errs = []
+        const warns = []
+        const nm = stripNewMark(row.name)
+        if (!nm) errs.push('Укажите название')
+        else if (nm.length > 500) errs.push('Слишком длинное название')
+
+        const fn = row.fileName.trim()
+        if (!fn) errs.push('Укажите имя файла')
+        else if (fn.length > 200 || fn.includes('..') || !STRICT_FILE_NAME_RE.test(fn)) {
+          errs.push('Имя файла: только латиница, цифры, _ - ( )')
+        }
+
+        const mp4 = row.mp4Id ? zoneFiles.mp4.find(f => f.id === row.mp4Id) : null
+        const webp = row.webpId ? zoneFiles.webp.find(f => f.id === row.webpId) : null
+        if (mp4 && !webp) errs.push('Для mp4 нужен webp')
+        if (!mp4 && webp) warns.push('webp не будет загружен (нет mp4)')
+
+        if (fn) {
+          if (seen.has(fn)) errs.push('Имя файла повторяется в партии')
+          else seen.add(fn)
+          if (existingFileNames.has(fn)) {
+            warns.push('Файлы будут перезаписаны: запись с таким именем файла уже есть')
+          }
+        }
+
+        res.rows[row.id] = { errs, warns }
+        if (errs.length) res.errors++
+        if (warns.length) res.warnings++
+      }
+
+      const attachedMp4 = new Set(rows.map(r => r.mp4Id).filter(Boolean))
+      const attachedWebp = new Set(rows.map(r => r.webpId).filter(Boolean))
+      const unusedMp4 = zoneFiles.mp4.filter(f => !attachedMp4.has(f.id))
+      const unusedWebp = zoneFiles.webp.filter(f => !attachedWebp.has(f.id))
+      if (unusedMp4.length) {
+        res.globalErrors.push('Не привязаны mp4: ' + unusedMp4.map(f => f.file.name).join(', ') +
+          ' — выберите их в таблице или уберите из зоны')
+      }
+      if (unusedWebp.length) {
+        res.globalWarns.push('Не привязаны webp: ' + unusedWebp.map(f => f.file.name).join(', ') +
+          ' — будут пропущены')
+      }
+      if (zoneFiles.webp.length && !zoneFiles.mp4.length) {
+        res.globalWarns.push('webp не будет загружен, так как нет mp4')
+      }
+
+      res.valid = !res.yearErr && res.globalErrors.length === 0 && res.errors === 0
+      return res
+    }
+
+    function updateRowDomState(row) {
+      const tr = document.querySelector('#batchRows tr[data-row-id="' + row.id + '"]')
+      if (!tr) return
+      const state = tr.querySelector('[data-role="state"]')
+      if (state) state.innerHTML = renderRowState(row)
+    }
+
+    function refreshValidationUI() {
+      const v = validateUploadRows()
+      rowErrors = v.rows
+
+      const single = getSingleRow()
+      const singleMsgs = el('singleMessages')
+      if (singleMsgs) {
+        const parts = []
+        if (v.yearErr) parts.push(msgError(v.yearErr))
+        for (const g of v.globalErrors) parts.push(msgError(g))
+        for (const g of v.globalWarns) parts.push(msgWarn(g))
+        if (single) {
+          const rv = v.rows[single.id] || { errs: [], warns: [] }
+          for (const e of rv.errs) parts.push(msgError(e))
+          for (const w of rv.warns) parts.push(msgWarn(w))
+          if (single.status === 'error' && single.message) parts.push(msgError(single.message))
+          if (single.note) parts.push(msgWarn(single.note))
+        }
+        singleMsgs.innerHTML = parts.join('')
+      }
+
+      const batchMsgs = el('batchMessages')
+      if (batchMsgs) {
+        const parts = []
+        if (v.yearErr) parts.push(msgError(v.yearErr))
+        for (const g of v.globalErrors) parts.push(msgError(g))
+        for (const g of v.globalWarns) parts.push(msgWarn(g))
+        batchMsgs.innerHTML = parts.join('')
+      }
+
+      for (const row of rows) {
+        const tr = document.querySelector('#batchRows tr[data-row-id="' + row.id + '"]')
+        if (!tr) continue
+        const rv = v.rows[row.id] || { errs: [], warns: [] }
+        const parts = []
+        if (row.status === 'error' && row.message) parts.push(msgError(row.message))
+        for (const e of rv.errs) parts.push(msgError(e))
+        for (const w of rv.warns) parts.push(msgWarn(w))
+        if (row.note) parts.push(msgWarn(row.note))
+        const msgEl = tr.querySelector('[data-role="row-messages"]')
+        if (msgEl) msgEl.innerHTML = parts.join('')
+        const stateEl = tr.querySelector('[data-role="state"]')
+        if (stateEl) stateEl.innerHTML = renderRowState(row)
+        tr.classList.toggle('row-error', row.status === 'error')
+      }
+
+      const singleBtn = el('singleSubmitBtn')
+      const batchBtn = el('batchSubmitBtn')
+      if (singleBtn) singleBtn.disabled = uploadBusy || !v.valid
+      if (batchBtn) {
+        batchBtn.disabled = uploadBusy || !v.valid || rows.length === 0
+        batchBtn.textContent = rows.length ? `Загрузить все (${rows.length})` : 'Загрузить все'
+      }
+      updateSinglePreview()
+      updateBatchSummary()
+    }
+
+    function renderUploadUI() {
+      reconcileAttachments()
+      renderZoneFiles()
+      const n = zoneFiles.mp3.length
+      el('uploadEmptyHint').hidden = n > 0
+      el('singleBlock').hidden = n !== 1
+      el('batchBlock').hidden = n <= 1
+      if (!uploadBusy) {
+        el('batchProgress').hidden = true
+        el('batchProgressBar').style.width = '0%'
+        el('batchHint').textContent = ''
+      }
+      if (n === 1) {
+        const row = getSingleRow()
+        if (row) {
+          el('upName').value = row.name
+          el('upFileName').value = row.fileName
+          el('upIsNew').checked = row.isNew
+        }
+        el('singleProgress').hidden = true
+        el('singleProgressBar').style.width = '0%'
+        el('singleHint').textContent = ''
+      }
+      renderBatchTable()
+      refreshValidationUI()
+      applyBusyState()
+    }
+
+    // ---------- Отправка ----------
+    function uploadRowRequest(row) {
+      return new Promise(resolve => {
+        const year = getUploadYear()
+        const mp3 = zoneFiles.mp3.find(f => f.id === row.mp3Id)
+        const mp4 = row.mp4Id ? zoneFiles.mp4.find(f => f.id === row.mp4Id) : null
+        const webp = (mp4 && row.webpId) ? zoneFiles.webp.find(f => f.id === row.webpId) : null
+        if (!mp3) return resolve({ ok: false, error: 'Не найден mp3' })
+        if (mp4 && !webp) return resolve({ ok: false, error: 'Для mp4 нужен webp' })
+
+        const fd = new FormData()
+        fd.append('year', year)
+        fd.append('name', stripNewMark(row.name))
+        fd.append('fileName', row.fileName.trim())
+        fd.append('isNew', row.isNew ? 'true' : 'false')
+        fd.append('mp3', mp3.file, mp3.file.name)
+        if (mp4) {
+          fd.append('mp4', mp4.file, mp4.file.name)
+          fd.append('webp', webp.file, webp.file.name)
+        }
+
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', '/api/data/psalms/upload')
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const pct = Math.min(100, Math.round(e.loaded / e.total * 100))
+            row.progress = pct
+            if (typeof row._onProgress === 'function') row._onProgress(pct)
+          }
+        }
+        xhr.onload = () => {
+          let data = {}
+          try { data = JSON.parse(xhr.responseText) } catch (e) {}
+          if (xhr.status === 200 && data.success) {
+            resolve({ ok: true, num: data.num, updated: !!data.updated })
+          } else {
+            resolve({ ok: false, error: data.error || `Ошибка загрузки (${xhr.status})` })
+          }
+        }
+        xhr.onerror = () => resolve({ ok: false, error: 'Ошибка сети при загрузке' })
+        xhr.send(fd)
+      })
+    }
+
+    async function submitSingle() {
+      if (uploadBusy) return
+      const v = validateUploadRows()
+      if (!v.valid) {
+        return showAlert(v.yearErr || (v.globalErrors[0]) || 'Исправьте ошибки в форме', 'error')
+      }
+      const row = getSingleRow()
+      if (!row) return
+      setUploadBusy(true)
+      row.status = 'uploading'
+      row.progress = 0
+      row.message = ''
+      el('singleProgress').hidden = false
+      el('singleProgressBar').style.width = '0%'
+      el('singleHint').textContent = 'Загрузка... 0%'
+      row._onProgress = (pct) => {
+        el('singleProgressBar').style.width = pct + '%'
+        el('singleHint').textContent = 'Загрузка... ' + pct + '%'
+      }
+      const res = await uploadRowRequest(row)
+      row._onProgress = null
+      row.progress = 0
+      if (res.ok) {
+        row.status = 'done'
+        row.message = res.updated ? `Файлы перезаписаны (№${res.num})` : `Псалом добавлен под номером ${res.num}`
+        setUploadBusy(false)
+        showAlert(row.message, 'success')
+        clearAllUpload()
+        loadData()
+      } else {
+        row.status = 'error'
+        row.message = res.error || 'Ошибка загрузки'
+        el('singleHint').textContent = ''
+        setUploadBusy(false)
+        showAlert(row.message, 'error')
+      }
+    }
+
+    function removeDoneRows() {
+      const doneRows = rows.filter(r => r.status === 'done')
+      if (!doneRows.length) return
+      const removeIds = { mp3: new Set(), mp4: new Set(), webp: new Set() }
+      for (const row of doneRows) {
+        removeIds.mp3.add(row.mp3Id)
+        if (row.mp4Id) removeIds.mp4.add(row.mp4Id)
+        if (row.webpId && row.mp4Id) removeIds.webp.add(row.webpId)
+      }
+      zoneFiles.mp3 = zoneFiles.mp3.filter(f => !removeIds.mp3.has(f.id))
+      zoneFiles.mp4 = zoneFiles.mp4.filter(f => !removeIds.mp4.has(f.id))
+      zoneFiles.webp = zoneFiles.webp.filter(f => !removeIds.webp.has(f.id))
+      rows = rows.filter(r => r.status !== 'done')
+    }
+
+    async function submitBatch() {
+      if (uploadBusy) return
+      const v = validateUploadRows()
+      if (!v.valid) {
+        return showAlert(v.yearErr || (v.globalErrors[0]) || 'Исправьте ошибки в форме', 'error')
+      }
+      const list = rows.slice()
+      if (!list.length) return
+      const total = list.length
+      setUploadBusy(true)
+      el('batchProgress').hidden = false
+      el('batchProgressBar').style.width = '0%'
+      el('batchHint').textContent = `Загрузка 0 из ${total}...`
+
+      let completed = 0
+      let okCount = 0
+      let failCount = 0
+
+      for (const row of list) {
+        if (!rows.includes(row)) continue
+        row.status = 'uploading'
+        row.progress = 0
+        row.message = ''
+        updateRowDomState(row)
+        el('batchHint').textContent = `Загрузка ${completed + 1} из ${total}...`
+        row._onProgress = (pct) => {
+          row.progress = pct
+          updateRowDomState(row)
+          const overall = Math.min(100, Math.round(((completed + pct / 100) / total) * 100))
+          el('batchProgressBar').style.width = overall + '%'
+          el('batchHint').textContent = `Загрузка ${completed + 1} из ${total}: ${pct}%`
+        }
+        const res = await uploadRowRequest(row)
+        row._onProgress = null
+        row.progress = 0
+        if (res.ok) {
+          row.status = 'done'
+          row.message = res.updated ? `Перезаписано (№${res.num})` : `Добавлено (№${res.num})`
+          okCount++
+        } else {
+          row.status = 'error'
+          row.message = res.error || 'Ошибка загрузки'
+          failCount++
+        }
+        updateRowDomState(row)
+        refreshValidationUI()
+        completed++
+        el('batchProgressBar').style.width = Math.round(completed / total * 100) + '%'
+      }
+
+      setUploadBusy(false)
+      removeDoneRows()
+      renderUploadUI()
+      const hint = failCount
+        ? `Готово: ${okCount}, с ошибкой: ${failCount}. Исправьте ошибочные строки и повторите загрузку.`
+        : `Готово: ${okCount}`
+      el('batchHint').textContent = hint
+      if (failCount) {
+        el('batchProgress').hidden = true
+      }
+      if (okCount > 0) {
+        showAlert(failCount ? `Загружено: ${okCount}, ошибок: ${failCount}` : `Загружено псалмов: ${okCount}`, failCount ? 'error' : 'success')
+        loadData()
+      } else if (failCount) {
+        showAlert(`Ошибок: ${failCount}`, 'error')
+      }
+    }
+
+    // ---------- Обработчики формы загрузки ----------
+    function setupZone(zone, cap) {
+      const dz = el('drop' + cap)
+      const input = el('file' + cap)
+      if (!dz || !input) return
+      dz.addEventListener('click', (e) => {
+        if (e.target.closest('[data-remove-zone]')) return
+        if (!uploadBusy) input.click()
+      })
+      dz.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !uploadBusy) {
+          e.preventDefault()
+          input.click()
+        }
+      })
+      input.addEventListener('change', () => {
+        if (input.files && input.files.length) addZoneFiles(zone, input.files)
+        input.value = ''
+      })
+      ;['dragenter', 'dragover'].forEach(evt => {
+        dz.addEventListener(evt, (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (!uploadBusy) dz.classList.add('dragover')
+        })
+      })
+      ;['dragleave', 'dragend'].forEach(evt => {
+        dz.addEventListener(evt, (e) => {
+          e.preventDefault()
+          dz.classList.remove('dragover')
+        })
+      })
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        dz.classList.remove('dragover')
+        if (uploadBusy) return
+        if (e.dataTransfer && e.dataTransfer.files) addZoneFiles(zone, e.dataTransfer.files)
+      })
+    }
+
+    setupZone('mp3', 'Mp3')
+    setupZone('mp4', 'Mp4')
+    setupZone('webp', 'Webp')
+
+    document.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault()
+    })
+    document.addEventListener('drop', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault()
+    })
+
+    el('uploadBlock').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-zone]')
+      if (!btn) return
+      removeZoneFile(btn.dataset.removeZone, btn.dataset.removeId)
+    })
+
+    // Одиночный режим
+    el('upName').addEventListener('input', () => {
+      const row = getSingleRow()
+      if (!row) return
+      row.name = el('upName').value
+      row.nameTouched = true
+      if (row.status === 'error') { row.status = 'pending'; row.message = '' }
+      refreshValidationUI()
+    })
+    el('upFileName').addEventListener('input', () => {
+      const row = getSingleRow()
+      if (!row) return
+      row.fileName = el('upFileName').value
+      row.fileNameTouched = true
+      if (row.status === 'error') { row.status = 'pending'; row.message = '' }
+      refreshValidationUI()
+    })
+    el('upIsNew').addEventListener('change', () => {
+      const row = getSingleRow()
+      if (!row) return
+      row.isNew = el('upIsNew').checked
+      refreshValidationUI()
+    })
+    el('singleSubmitBtn').addEventListener('click', submitSingle)
+    el('singleResetBtn').addEventListener('click', () => {
+      if (uploadBusy) return
+      clearAllUpload()
+    })
+
+    // Пакетный режим
+    el('batchRows').addEventListener('input', (e) => {
+      const tr = e.target.closest('tr[data-row-id]')
+      if (!tr) return
+      const row = rows.find(r => r.id === tr.dataset.rowId)
+      if (!row) return
+      const field = e.target.dataset.field
+      if (field === 'name') {
+        row.name = e.target.value
+        row.nameTouched = true
+      } else if (field === 'fileName') {
+        row.fileName = e.target.value
+        row.fileNameTouched = true
+      }
+      if (row.status === 'error') { row.status = 'pending'; row.message = '' }
+      refreshValidationUI()
+    })
+
+    el('batchRows').addEventListener('change', (e) => {
+      const tr = e.target.closest('tr[data-row-id]')
+      if (!tr) return
+      const row = rows.find(r => r.id === tr.dataset.rowId)
+      if (!row) return
+      const field = e.target.dataset.field
+      if (field === 'isNew') {
+        row.isNew = e.target.checked
+        refreshValidationUI()
+      } else if (field === 'mp4') {
+        row.mp4Manual = true
+        row.mp4Id = e.target.value || null
+        if (row.status === 'error') { row.status = 'pending'; row.message = '' }
+        reconcileAttachments()
+        renderBatchTable()
+        refreshValidationUI()
+        applyBusyState()
+      } else if (field === 'webp') {
+        row.webpManual = true
+        row.webpId = e.target.value || null
+        if (row.status === 'error') { row.status = 'pending'; row.message = '' }
+        reconcileAttachments()
+        renderBatchTable()
+        refreshValidationUI()
+        applyBusyState()
+      }
+    })
+
+    el('batchSubmitBtn').addEventListener('click', submitBatch)
+    el('batchResetBtn').addEventListener('click', () => {
+      if (uploadBusy) return
+      clearAllUpload()
+    })
+
+    el('psalmYear').addEventListener('input', () => {
+      updateManualNum()
+      updateSinglePreview()
+      refreshValidationUI()
+    })
+    el('psalmYear').addEventListener('change', () => {
+      updateManualNum()
+      updateSinglePreview()
+      refreshValidationUI()
+    })
+
+    // ---------- Инициализация ----------
+    el('psalmYear').value = new Date().getFullYear()
+    updateModeVisibility()
+    updateManualNum()
+    renderUploadUI()
+    loadData()
   </script>
 </body>
 </html>
