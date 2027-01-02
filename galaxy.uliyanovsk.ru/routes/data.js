@@ -132,14 +132,47 @@ router.post('/services', (req, res) => {
     res.json({ success: true, id })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
 })
+router.get('/services/files', (req, res) => {
+  try {
+    const data = readJson('services.json')
+    const ministers = readJson('ministers.json')
+    const files = []
+    for (const id of Object.keys(data)) {
+      const item = data[id]
+      if (!item) continue
+      for (const f of getServiceFileStatus(item, ministers)) {
+        if (f.exists) files.push({ ...f, id: String(id) })
+      }
+    }
+    res.json({ files })
+  } catch (e) { res.status(500).json({ error: 'Ошибка чтения файла' }) }
+})
+router.get('/services/:id/files', (req, res) => {
+  try {
+    const data = readJson('services.json')
+    const id = decodeURIComponent(req.params.id)
+    if (!data[id]) return res.status(404).json({ error: 'Запись не найдена' })
+    const ministers = readJson('ministers.json')
+    res.json({ files: getServiceFileStatus(data[id], ministers) })
+  } catch (e) { res.status(500).json({ error: 'Ошибка чтения файла' }) }
+})
 router.delete('/services/:id', (req, res) => {
   try {
     const data = readJson('services.json')
     const id = decodeURIComponent(req.params.id)
     if (!data[id]) return res.status(404).json({ error: 'Запись не найдена' })
+    const item = data[id]
+    const deleteFiles = req.query.deleteFiles === '1' || req.query.deleteFiles === 'true'
+    let ministers = null
+    let referenced = null
+    if (deleteFiles) {
+      ministers = readJson('ministers.json')
+      referenced = getReferencedServicePaths(data, id, ministers)
+    }
     delete data[id]
     writeJson('services.json', data)
-    res.json({ success: true })
+    const removedFiles = deleteFiles ? deleteServiceFiles(item, ministers, referenced) : []
+    res.json({ success: true, removedFiles })
   } catch (e) { res.status(500).json({ error: 'Ошибка записи файла' }) }
 })
 router.patch('/services/:id/visibility', (req, res) => {
@@ -181,6 +214,78 @@ const sanitizeFileName = (name) => {
   if (!/^[A-Za-z0-9_\-()]+$/.test(s)) return null
   if (s.includes('..')) return null
   return s
+}
+
+const isValidServiceFileName = (fileName) => {
+  const s = String(fileName || '').trim()
+  if (!s || s.length > 200 || s.includes('..')) return false
+  return /^[^\/\\:*?"<>|\u0000-\u001f]+$/.test(s)
+}
+
+const getServiceTargets = (item, ministers) => {
+  if (!item || !item.minister || !item.fileName) return null
+  const fileName = String(item.fileName).trim()
+  if (!isValidServiceFileName(fileName)) return null
+  const m = ministers && ministers[item.minister]
+  if (!m || !m.pathMp3 || !m.pathMp4) return null
+  try {
+    const dirMp3 = resolveSitePath(m.pathMp3)
+    const dirMp4 = resolveSitePath(m.pathMp4)
+    const dirWebp = path.join(dirMp4, 'posters')
+    const targets = {
+      mp3: path.join(dirMp3, fileName + '.mp3'),
+      mp4: path.join(dirMp4, fileName + '.mp4'),
+      webp: path.join(dirWebp, fileName + '.webp')
+    }
+    for (const type of ['mp3', 'mp4', 'webp']) {
+      if (!isInsideDir(FILES_ROOT, targets[type])) return null
+    }
+    return targets
+  } catch (e) {
+    return null
+  }
+}
+
+const relServicePath = (p) => path.relative(SITE_ROOT, p).split(path.sep).join('/')
+
+const getServiceFileStatus = (item, ministers) => {
+  const targets = getServiceTargets(item, ministers)
+  return ['mp3', 'mp4', 'webp'].map(type => {
+    const target = targets ? targets[type] : null
+    return {
+      type,
+      path: target ? relServicePath(target) : null,
+      exists: !!(target && fs.existsSync(target))
+    }
+  })
+}
+
+const getReferencedServicePaths = (data, excludeId, ministers) => {
+  const set = new Set()
+  for (const id of Object.keys(data || {})) {
+    if (excludeId != null && String(id) === String(excludeId)) continue
+    const targets = getServiceTargets(data[id], ministers)
+    if (!targets) continue
+    for (const type of ['mp3', 'mp4', 'webp']) set.add(targets[type])
+  }
+  return set
+}
+
+const deleteServiceFiles = (item, ministers, referenced) => {
+  const removed = []
+  const targets = getServiceTargets(item, ministers)
+  if (!targets) return removed
+  for (const type of ['mp3', 'mp4', 'webp']) {
+    const target = targets[type]
+    if (!target || (referenced && referenced.has(target))) continue
+    try {
+      if (fs.existsSync(target)) {
+        fs.unlinkSync(target)
+        removed.push(relServicePath(target))
+      }
+    } catch (e) {}
+  }
+  return removed
 }
 
 const readHeadBytes = (filePath, len) => {

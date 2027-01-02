@@ -95,10 +95,25 @@
 
       <div class="card">
         <h2>Список служений <span id="countLabel"></span></h2>
+
+        <div id="bulkActions" class="mb-16" style="display:none;">
+          <div class="btn-row">
+            <button class="btn btn-danger" id="deleteSelectedBtn" type="button">
+              Удалить выбранные (<span id="selectedCount">0</span>)
+            </button>
+            <button class="btn" id="clearSelectionBtn" type="button">Снять выделение</button>
+          </div>
+        </div>
+
+        <div class="muted" style="margin-bottom:10px;">
+          Enter — сохранить, Esc — отменить редактирование. Отметьте строки для массового удаления.
+        </div>
+
         <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
+              <th class="td-check"><input type="checkbox" id="selectAllRows" title="Выбрать все"></th>
               <th>ID</th>
               <th>Служитель</th>
               <th>Название</th>
@@ -108,7 +123,7 @@
             </tr>
           </thead>
           <tbody id="servicesList">
-            <tr><td colspan="6">Загрузка...</td></tr>
+            <tr><td colspan="7">Загрузка...</td></tr>
           </tbody>
         </table>
         </div>
@@ -128,6 +143,7 @@
     let allMinisters = {}
     let currentFilter = 'all'
     let editingId = null
+    const selectedIds = new Set()
 
     // ---------- Дата по умолчанию (локальная дата браузера на момент открытия формы) ----------
     function todayLocal() {
@@ -158,8 +174,20 @@
       else if (btn.dataset.action === 'delete') deleteService(id)
     })
 
-    // Переключатель показа на сайте
+    // Переключатель показа на сайте и выбор строк
     document.getElementById('servicesList').addEventListener('change', async (e) => {
+      const selectCb = e.target.closest('input[data-action="select-row"]')
+      if (selectCb) {
+        const tr = selectCb.closest('tr')
+        const id = tr && tr.dataset.id
+        if (id) {
+          if (selectCb.checked) selectedIds.add(id)
+          else selectedIds.delete(id)
+          tr.classList.toggle('row-selected', selectCb.checked)
+          updateSelectionUI()
+        }
+        return
+      }
       const input = e.target.closest('input[data-action="toggle"]')
       if (!input) return
       const tr = input.closest('tr')
@@ -244,6 +272,7 @@
     function setFilter(filter) {
       currentFilter = filter
       editingId = null
+      selectedIds.clear()
       renderMinisterButtons()
       renderList()
     }
@@ -252,6 +281,35 @@
       const res = await fetch('/api/data/services')
       allServices = await res.json()
       renderList()
+    }
+
+    function updateSelectionUI() {
+      const visible = new Set(
+        Object.entries(allServices)
+          .filter(([id, item]) => currentFilter === 'all' || item.minister === currentFilter)
+          .map(([id]) => id)
+      )
+      for (const id of Array.from(selectedIds)) {
+        if (!visible.has(id)) selectedIds.delete(id)
+      }
+
+      const count = selectedIds.size
+      const bulkBox = document.getElementById('bulkActions')
+      const countEl = document.getElementById('selectedCount')
+      if (bulkBox) bulkBox.style.display = count > 0 ? '' : 'none'
+      if (countEl) countEl.textContent = String(count)
+
+      const selectAll = document.getElementById('selectAllRows')
+      if (selectAll) {
+        selectAll.disabled = visible.size === 0
+        selectAll.checked = visible.size > 0 && count === visible.size
+        selectAll.indeterminate = count > 0 && count < visible.size
+      }
+      document.querySelectorAll('#servicesList input[data-action="select-row"]').forEach(cb => {
+        const tr = cb.closest('tr')
+        const id = tr && tr.dataset.id
+        if (id) cb.checked = selectedIds.has(id)
+      })
     }
 
     function renderList() {
@@ -265,14 +323,21 @@
       updateManualInfo()
 
       if (entries.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6">Служений нет</td></tr>'
+        tbody.innerHTML = '<tr><td colspan="7">Служений нет</td></tr>'
+        updateSelectionUI()
         return
       }
 
       tbody.innerHTML = entries.map(([id, item]) => {
         if (id === editingId) return renderEditRow(id, item)
+        const isSelected = selectedIds.has(id)
+        const rowClass = [item.hidden ? 'row-hidden' : '', isSelected ? 'row-selected' : '']
+          .filter(Boolean).join(' ')
         return `
-        <tr data-id="${escapeHtml(id)}"${item.hidden ? ' class="row-hidden"' : ''}>
+        <tr data-id="${escapeHtml(id)}"${rowClass ? ` class="${rowClass}"` : ''}>
+          <td class="td-check" data-label="Выбор">
+            <input type="checkbox" data-action="select-row"${isSelected ? ' checked' : ''} title="Выбрать запись">
+          </td>
           <td class="td-muted" data-label="ID">${escapeHtml(id)}</td>
           <td data-label="Служитель">${escapeHtml(item.minister)}</td>
           <td data-label="Название">${escapeHtml(item.name)}</td>
@@ -286,6 +351,7 @@
           </td>
         </tr>
       `}).join('')
+      updateSelectionUI()
     }
 
     function renderVisibilityToggle(item) {
@@ -309,8 +375,12 @@
     }
 
     function renderEditRow(id, item) {
+      const isSelected = selectedIds.has(id)
       return `
-        <tr data-id="${escapeHtml(id)}" class="row-editing">
+        <tr data-id="${escapeHtml(id)}" class="row-editing${isSelected ? ' row-selected' : ''}">
+          <td class="td-check" data-label="Выбор">
+            <input type="checkbox" data-action="select-row"${isSelected ? ' checked' : ''} title="Выбрать запись">
+          </td>
           <td class="td-muted" data-label="ID">${escapeHtml(id)}</td>
           <td data-label="Служитель">
             <select class="inline-edit" data-field="minister">
@@ -377,20 +447,136 @@
       }
     }
 
-    async function deleteService(id) {
-      if (!(await confirmDialog(`Удалить служение "${id}"?`))) return
-      const res = await fetch('/api/data/services/' + encodeURIComponent(id), {
-        method: 'DELETE'
+    // ---------- Модальные окна удаления ----------
+    function pickDeleteMode(title, files, plural = false) {
+      const existing = (files || []).filter(f => f.exists)
+      return new Promise(resolve => {
+        const overlay = document.createElement('div')
+        overlay.className = 'modal-overlay'
+        const listHtml = existing.length
+          ? `<ul class="delete-files">${existing.map(f => `
+              <li><span class="badge">${escapeHtml(String(f.type).toUpperCase())}</span> <code>${escapeHtml(f.path || '')}</code></li>
+            `).join('')}</ul>`
+          : `<p class="muted">Файлов на сервере нет — ${plural ? 'будут удалены только записи' : 'будет удалена только запись'}.</p>`
+        overlay.innerHTML = `
+          <div class="modal modal-wide" role="dialog" aria-modal="true">
+            <h3>${escapeHtml(title)}</h3>
+            <p>${existing.length ? 'Будут удалены файлы с сайта:' : ''}</p>
+            ${listHtml}
+            <div class="modal-actions">
+              <button class="btn" data-act="cancel" type="button">Отмена</button>
+              <button class="btn btn-danger" data-act="record" type="button">${plural ? 'Удалить только записи' : 'Удалить только запись'}</button>
+              ${existing.length ? `<button class="btn btn-danger" data-act="files" type="button">${plural ? 'Удалить записи и файлы' : 'Удалить запись и файлы'}</button>` : ''}
+            </div>
+          </div>`
+
+        const done = (result) => {
+          overlay.remove()
+          document.removeEventListener('keydown', onKey)
+          resolve(result)
+        }
+        const onKey = (e) => { if (e.key === 'Escape') done(null) }
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) done(null)
+          const btn = e.target.closest('button[data-act]')
+          if (btn) done(btn.dataset.act === 'cancel' ? null : btn.dataset.act)
+        })
+        document.addEventListener('keydown', onKey)
+        document.body.appendChild(overlay)
+        const first = overlay.querySelector('button[data-act="record"]')
+        if (first) first.focus()
       })
-      const data = await res.json()
-      if (data.success) {
-        if (editingId === id) editingId = null
-        showAlert('Служение удалено', 'success')
-        loadServices()
-      } else {
+    }
+
+    async function deleteService(id) {
+      let filesData = { files: [] }
+      try {
+        const res = await fetch('/api/data/services/' + encodeURIComponent(id) + '/files')
+        filesData = await res.json()
+      } catch (e) {}
+      const choice = await pickDeleteMode(`Удалить служение ${id}?`, filesData.files || [])
+      if (!choice) return
+      const deleteFiles = choice === 'files'
+      const url = '/api/data/services/' + encodeURIComponent(id) + (deleteFiles ? '?deleteFiles=1' : '')
+      try {
+        const res = await fetch(url, { method: 'DELETE' })
+        const data = await res.json()
+        if (data.success) {
+          if (editingId === id) editingId = null
+          selectedIds.delete(String(id))
+          const removed = (data.removedFiles || []).length
+          showAlert(deleteFiles ? `Служение удалено, файлов удалено: ${removed}` : 'Служение удалено', 'success')
+          loadServices()
+        } else {
+          showAlert(data.error || 'Ошибка удаления', 'error')
+        }
+      } catch (e) {
         showAlert('Ошибка удаления', 'error')
       }
     }
+
+    document.getElementById('selectAllRows').addEventListener('change', () => {
+      const visible = Object.entries(allServices)
+        .filter(([id, item]) => currentFilter === 'all' || item.minister === currentFilter)
+        .map(([id]) => id)
+      if (document.getElementById('selectAllRows').checked) visible.forEach(id => selectedIds.add(id))
+      else selectedIds.clear()
+      updateSelectionUI()
+    })
+
+    document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+      selectedIds.clear()
+      updateSelectionUI()
+    })
+
+    document.getElementById('deleteSelectedBtn').addEventListener('click', async () => {
+      const ids = Array.from(selectedIds)
+        .filter(id => allServices[id])
+        .sort((a, b) => b.localeCompare(a))
+      if (!ids.length) return
+
+      let files = []
+      try {
+        const res = await fetch('/api/data/services/files')
+        const data = await res.json()
+        const selected = new Set(ids)
+        files = (data.files || [])
+          .filter(f => selected.has(String(f.id)))
+          .map(f => ({ ...f, exists: true }))
+      } catch (e) {}
+
+      const choice = await pickDeleteMode(`Удалить выбранные служения (${ids.length})?`, files, true)
+      if (!choice) return
+      const deleteFiles = choice === 'files'
+
+      let deleted = 0
+      let removedFiles = 0
+      let failed = 0
+      for (const id of ids) {
+        try {
+          const url = '/api/data/services/' + encodeURIComponent(id) + (deleteFiles ? '?deleteFiles=1' : '')
+          const res = await fetch(url, { method: 'DELETE' })
+          let data = {}
+          try { data = await res.json() } catch (e) {}
+          if (res.ok && data.success) {
+            deleted++
+            removedFiles += (data.removedFiles || []).length
+            selectedIds.delete(String(id))
+            if (editingId === id) editingId = null
+          } else {
+            failed++
+          }
+        } catch (e) {
+          failed++
+        }
+      }
+      selectedIds.clear()
+      let message = `Удалено записей: ${deleted}`
+      if (deleteFiles) message += `, файлов: ${removedFiles}`
+      if (failed) message += `, ошибок: ${failed}`
+      showAlert(message, failed ? 'error' : 'success')
+      loadServices()
+    })
 
     // ---------- Форма добавления с drag-and-drop ----------
     const uploadState = {
