@@ -109,8 +109,8 @@
           Enter — сохранить, Esc — отменить редактирование. Отметьте строки для массового удаления.
         </div>
 
-        <div class="table-wrap">
-        <table class="table">
+        <div class="table-wrap table-sticky-wrap">
+        <table class="table table-sticky">
           <thead>
             <tr>
               <th class="td-check"><input type="checkbox" id="selectAllRows" title="Выбрать все"></th>
@@ -296,7 +296,10 @@
       const count = selectedIds.size
       const bulkBox = document.getElementById('bulkActions')
       const countEl = document.getElementById('selectedCount')
-      if (bulkBox) bulkBox.style.display = count > 0 ? '' : 'none'
+      if (bulkBox) {
+        bulkBox.style.display = count > 0 ? '' : 'none'
+        document.documentElement.style.setProperty('--bulk-bar-offset', count > 0 ? bulkBox.offsetHeight + 'px' : '0px')
+      }
       if (countEl) countEl.textContent = String(count)
 
       const selectAll = document.getElementById('selectAllRows')
